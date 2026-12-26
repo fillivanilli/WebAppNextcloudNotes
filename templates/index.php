@@ -1,4 +1,4 @@
 <div id="wn-app"></div>
-<?php style('webappnextcloudnotes', 'style'); ?>
-<?php script('webappnextcloudnotes', 'utils'); ?>
-<?php script('webappnextcloudnotes', 'main'); ?>
+<?php style('fillnotes', 'style'); ?>
+<?php script('fillnotes', 'utils'); ?>
+<?php script('fillnotes', 'main'); ?>

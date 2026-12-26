@@ -1,4 +1,4 @@
-# WebAppNextcloudNotes
+# FillNotes
 
 Responsive Nextcloud-Web-App für Notizen im Google-Keep-Stil.
 
@@ -18,7 +18,7 @@ Responsive Nextcloud-Web-App für Notizen im Google-Keep-Stil.
 
 ## Installation
 
-Die App in das Nextcloud-Apps-Verzeichnis kopieren und `webappnextcloudnotes` aktivieren. Es sind keine eigenen Datenbanktabellen erforderlich; Notizen bleiben als `.md`-Dateien im Nextcloud-Notes-Ordner.
+Die App in das Nextcloud-Apps-Verzeichnis kopieren und `fillnotes` aktivieren. Es sind keine eigenen Datenbanktabellen erforderlich; Notizen bleiben als `.md`-Dateien im Nextcloud-Notes-Ordner.
 
 ## Entwicklung
 

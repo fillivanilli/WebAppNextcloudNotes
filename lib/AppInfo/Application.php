@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OCA\WebAppNextcloudNotes\AppInfo;
+namespace OCA\Fillnotes\AppInfo;
 
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -12,7 +12,7 @@ use OCP\INavigationManager;
 use OCP\IURLGenerator;
 
 class Application extends App implements IBootstrap {
-	public const APP_ID = 'webappnextcloudnotes';
+	public const APP_ID = 'fillnotes';
 
 	public function __construct(array $urlParams = []) {
 		parent::__construct(self::APP_ID, $urlParams);
@@ -26,8 +26,8 @@ class Application extends App implements IBootstrap {
 		$navigationManager->add(function () use ($context): ?array {
 			return [
 				'id' => self::APP_ID,
-				'name' => 'Notes Web',
-				'href' => $context->getServerContainer()->get(IURLGenerator::class)->linkToRoute('webappnextcloudnotes.page.index'),
+				'name' => 'FillNotes',
+				'href' => $context->getServerContainer()->get(IURLGenerator::class)->linkToRoute('fillnotes.page.index'),
 				'order' => 10,
 				'app' => self::APP_ID,
 			];

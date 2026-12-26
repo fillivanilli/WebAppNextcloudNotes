@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace OCA\WebAppNextcloudNotes\Exception;
+namespace OCA\Fillnotes\Exception;
 
 class ConflictException extends \RuntimeException {
 	public function __construct(private array $note) {

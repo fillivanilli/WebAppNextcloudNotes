@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OCA\WebAppNextcloudNotes\Service;
+namespace OCA\Fillnotes\Service;
 
-use OCA\WebAppNextcloudNotes\Exception\ConflictException;
-use OCA\WebAppNextcloudNotes\Exception\ForbiddenException;
+use OCA\Fillnotes\Exception\ConflictException;
+use OCA\Fillnotes\Exception\ForbiddenException;
 use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\Folder;

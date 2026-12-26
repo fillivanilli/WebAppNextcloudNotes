@@ -3,8 +3,8 @@
 
 	const utils = window.NotesWebUtils;
 	const apiBase = window.OC && typeof window.OC.generateUrl === 'function'
-		? window.OC.generateUrl('/apps/webappnextcloudnotes/api/notes')
-		: '/apps/webappnextcloudnotes/api/notes';
+		? window.OC.generateUrl('/apps/fillnotes/api/notes')
+		: '/apps/fillnotes/api/notes';
 	const state = {
 		notes: [],
 		current: null,
@@ -49,7 +49,7 @@
 			<div class="wn-layout">
 				<aside class="wn-sidebar">
 					<div class="wn-sidebar-header">
-						<h1>Notes Web</h1>
+						<h1>FillNotes</h1>
 						<button id="wn-new" class="button primary" type="button">+ Notiz</button>
 					</div>
 					<div class="wn-view-toggle">

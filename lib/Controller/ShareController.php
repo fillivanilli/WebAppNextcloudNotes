@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace OCA\WebAppNextcloudNotes\Controller;
+namespace OCA\Fillnotes\Controller;
 
-use OCA\WebAppNextcloudNotes\Exception\ForbiddenException;
-use OCA\WebAppNextcloudNotes\Service\NoteService;
+use OCA\Fillnotes\Exception\ForbiddenException;
+use OCA\Fillnotes\Service\NoteService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Controller;
@@ -16,7 +16,7 @@ use OCP\IRequest;
 
 class ShareController extends Controller {
 	public function __construct(IRequest $request, private NoteService $notes) {
-		parent::__construct('webappnextcloudnotes', $request);
+		parent::__construct('fillnotes', $request);
 	}
 
 	#[NoAdminRequired]
