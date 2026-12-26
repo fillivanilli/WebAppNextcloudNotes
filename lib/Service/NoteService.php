@@ -11,6 +11,7 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\IConfig;
 use OCP\IGroupManager;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -18,13 +19,14 @@ use OCP\Share\IShare;
 use OCP\Share\IManager as ShareManager;
 
 class NoteService {
-	private const NOTES_FOLDER = 'Notes';
+	private const DEFAULT_NOTES_FOLDER = 'Notes';
 
 	public function __construct(
 		private IRootFolder $rootFolder,
 		private IUserSession $userSession,
 		private IUserManager $userManager,
 		private IGroupManager $groupManager,
+		private IConfig $config,
 		private ShareManager $shareManager,
 	) {
 	}
@@ -310,16 +312,49 @@ class NoteService {
 		);
 	}
 
+	public function getNotesFolder(): string {
+		return $this->notesFolderPath($this->currentUserId());
+	}
+
+	public function setNotesFolder(string $path): void {
+		$userId = $this->currentUserId();
+		$path = $this->validateNotesFolderPath($path);
+		$this->config->setUserValue($userId, 'fillnotes', 'notes_folder', $path);
+	}
+
+	private function notesFolderPath(string $userId): string {
+		$path = $this->config->getUserValue($userId, 'fillnotes', 'notes_folder', self::DEFAULT_NOTES_FOLDER);
+		return $this->validateNotesFolderPath($path);
+	}
+
+	private function validateNotesFolderPath(string $path): string {
+		$path = trim($path);
+		$path = trim($path, "/ \t\n\r\0\x0B");
+
+		if ($path === '') {
+			return self::DEFAULT_NOTES_FOLDER;
+		}
+
+		foreach (explode('/', $path) as $part) {
+			if ($part === '' || $part === '.' || $part === '..') {
+				throw new \InvalidArgumentException('Ungültiger Ordnerpfad.');
+			}
+		}
+
+		return $path;
+	}
+
 	private function notesFolder(string $userId, bool $create): Folder {
 		$userFolder = $this->userFolder($userId);
+		$path = $this->notesFolderPath($userId);
 
 		try {
-			$folder = $userFolder->get(self::NOTES_FOLDER);
+			$folder = $userFolder->get($path);
 		} catch (NotFoundException $e) {
 			if (!$create) {
 				throw $e;
 			}
-			$folder = $userFolder->newFolder(self::NOTES_FOLDER);
+			$folder = $this->ensureFolder($userFolder, $path);
 		}
 
 		if (!$folder instanceof Folder) {
@@ -327,6 +362,25 @@ class NoteService {
 		}
 
 		return $folder;
+	}
+
+	private function ensureFolder(Folder $userFolder, string $path): Folder {
+		$current = $userFolder;
+
+		foreach (explode('/', $path) as $part) {
+			try {
+				$next = $current->get($part);
+			} catch (NotFoundException) {
+				$next = $current->newFolder($part);
+			}
+
+			if (!$next instanceof Folder) {
+				throw new \RuntimeException('Der Notes-Ordner ist nicht verfügbar.');
+			}
+			$current = $next;
+		}
+
+		return $current;
 	}
 
 	private function uniqueFilename(Folder $folder, string $title): string {

@@ -5,6 +5,9 @@
 	const apiBase = window.OC && typeof window.OC.generateUrl === 'function'
 		? window.OC.generateUrl('/apps/fillnotes/api/notes')
 		: '/apps/fillnotes/api/notes';
+	const settingsApiBase = window.OC && typeof window.OC.generateUrl === 'function'
+		? window.OC.generateUrl('/apps/fillnotes/api/settings')
+		: '/apps/fillnotes/api/settings';
 	const state = {
 		notes: [],
 		current: null,
@@ -22,7 +25,7 @@
 		if (window.OC && window.OC.requestToken) {
 			headers.requesttoken = window.OC.requestToken;
 		}
-		const response = await fetch(apiBase + path, {
+		const response = await fetch((options.base || apiBase) + path, {
 			method: options.method || 'GET',
 			headers,
 			body: options.body ? JSON.stringify(options.body) : undefined,
@@ -50,7 +53,10 @@
 				<aside class="wn-sidebar">
 					<div class="wn-sidebar-header">
 						<h1>FillNotes</h1>
-						<button id="wn-new" class="button primary" type="button">+ Notiz</button>
+						<div class="wn-actions">
+							<button id="wn-settings" class="button" type="button">Ordner</button>
+							<button id="wn-new" class="button primary" type="button">+ Notiz</button>
+						</div>
 					</div>
 					<div class="wn-view-toggle">
 						<button id="wn-grid-view" class="button" type="button">Kacheln</button>
@@ -96,6 +102,20 @@
 					<div id="wn-share-status" class="wn-status"></div>
 				</div>
 			</div>
+			<div id="wn-settings-backdrop" class="wn-dialog-backdrop" hidden>
+				<div class="wn-dialog" role="dialog" aria-modal="true" aria-label="Notiz-Ordner einstellen">
+					<header class="wn-dialog-header">
+						<h2>Notiz-Ordner</h2>
+						<button id="wn-settings-close" class="button" type="button">×</button>
+					</header>
+					<p>Pfad relativ zum Nextcloud-Dateibereich, zum Beispiel Notes oder Curio/Notizen.</p>
+					<form id="wn-settings-form" class="wn-settings-form">
+						<input id="wn-folder-input" placeholder="Notes" required>
+						<button class="button primary" type="submit">Speichern</button>
+					</form>
+					<div id="wn-settings-status" class="wn-status"></div>
+				</div>
+			</div>
 		`;
 
 		elements.newButton = document.getElementById('wn-new');
@@ -118,6 +138,12 @@
 		elements.recipientType = document.getElementById('wn-recipient-type');
 		elements.sharePermission = document.getElementById('wn-share-permission');
 		elements.shareStatus = document.getElementById('wn-share-status');
+		elements.settingsButton = document.getElementById('wn-settings');
+		elements.settingsBackdrop = document.getElementById('wn-settings-backdrop');
+		elements.settingsClose = document.getElementById('wn-settings-close');
+		elements.settingsForm = document.getElementById('wn-settings-form');
+		elements.folderInput = document.getElementById('wn-folder-input');
+		elements.settingsStatus = document.getElementById('wn-settings-status');
 
 		elements.newButton.addEventListener('click', createNote);
 		elements.gridView.addEventListener('click', () => setView('grid'));
@@ -132,6 +158,14 @@
 			}
 		});
 		elements.shareForm.addEventListener('submit', createShare);
+		elements.settingsButton.addEventListener('click', openSettingsDialog);
+		elements.settingsClose.addEventListener('click', closeSettingsDialog);
+		elements.settingsBackdrop.addEventListener('click', event => {
+			if (event.target === elements.settingsBackdrop) {
+				closeSettingsDialog();
+			}
+		});
+		elements.settingsForm.addEventListener('submit', saveSettings);
 
 		setView('grid');
 		loadNotes();
@@ -385,6 +419,37 @@
 
 	function closeShareDialog() {
 		elements.dialogBackdrop.hidden = true;
+	}
+
+	async function openSettingsDialog() {
+		elements.settingsBackdrop.hidden = false;
+		elements.settingsStatus.textContent = '';
+		try {
+			const data = await api('', { base: settingsApiBase });
+			elements.folderInput.value = data.folder;
+		} catch (error) {
+			elements.settingsStatus.textContent = error.message;
+		}
+	}
+
+	function closeSettingsDialog() {
+		elements.settingsBackdrop.hidden = true;
+	}
+
+	async function saveSettings(event) {
+		event.preventDefault();
+		try {
+			const data = await api('', {
+				method: 'POST',
+				base: settingsApiBase,
+				body: { folder: elements.folderInput.value },
+			});
+			elements.folderInput.value = data.folder;
+			closeSettingsDialog();
+			await loadNotes();
+		} catch (error) {
+			elements.settingsStatus.textContent = error.message;
+		}
 	}
 
 	async function loadShares() {

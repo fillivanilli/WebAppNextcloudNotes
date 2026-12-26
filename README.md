@@ -8,6 +8,7 @@ Responsive Nextcloud-Web-App für Notizen im Google-Keep-Stil.
 - Eigene `.md`-Notizen im Nextcloud-Notes-Ordner anzeigen, erstellen, bearbeiten und löschen
 - Von anderen Nextcloud-Nutzern oder Gruppen freigegebene Notizen einbinden
 - Freigabe eigener Notizen an Nextcloud-Benutzer oder Gruppen mit Lese- oder Bearbeitungsrecht
+- Konfigurierbarer Notes-Ordner für Quelle und Ablage, auch verschachtelte Pfade wie `Curio/Notizen`
 - Automatisches Speichern und Konfliktdialog bei gleichzeitigen Änderungen
 
 ## Anforderungen

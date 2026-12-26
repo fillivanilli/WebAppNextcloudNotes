@@ -2,15 +2,23 @@
 	display: none !important;
 }
 
+#wn-app {
+	display: block;
+	width: 100%;
+	max-width: none;
+}
+
 .wn-layout {
 	display: grid;
-	grid-template-columns: minmax(240px, 340px) 1fr;
+	grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+	width: 100%;
 	min-height: calc(100vh - 120px);
 	background: var(--color-main-background);
 	color: var(--color-main-text);
 }
 
 .wn-sidebar {
+	min-width: 0;
 	padding: 16px;
 	border-right: 1px solid var(--color-border);
 	overflow-y: auto;
@@ -102,6 +110,7 @@
 .wn-editor {
 	display: flex;
 	flex-direction: column;
+	min-width: 0;
 	padding: 16px;
 }
 
@@ -201,6 +210,22 @@
 .wn-share-form select {
 	min-width: 0;
 	padding: 8px;
+}
+
+.wn-settings-form {
+	display: flex;
+	gap: 8px;
+	margin-top: 16px;
+}
+
+.wn-settings-form input {
+	flex: 1;
+	min-width: 0;
+	padding: 8px;
+}
+
+.wn-dialog p {
+	color: var(--color-text-maxcontrast);
 }
 
 .wn-share-row {
