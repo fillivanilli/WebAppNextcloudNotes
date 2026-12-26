@@ -16,6 +16,7 @@
 		saving: false,
 		conflict: null,
 		view: 'grid',
+		search: '',
 		saveTimer: null,
 	};
 	const elements = {};
@@ -68,6 +69,7 @@
 						<button id="wn-grid-view" class="button" type="button">Kacheln</button>
 						<button id="wn-list-view" class="button" type="button">Liste</button>
 					</div>
+					<input id="wn-search" class="wn-search" type="search" placeholder="Notizen filtern …">
 					<div id="wn-note-list" class="wn-note-list wn-grid"></div>
 				</aside>
 				<section class="wn-editor">
@@ -76,6 +78,8 @@
 						<header class="wn-editor-header">
 							<span id="wn-permission" class="wn-badge"></span>
 							<div class="wn-actions">
+								<span id="wn-save-state" class="wn-save-state" aria-live="polite"></span>
+								<button id="wn-close-editor" class="button wn-close-editor" type="button">Zurück</button>
 								<button id="wn-share" class="button" type="button">Teilen</button>
 								<button id="wn-delete" class="button danger" type="button">Löschen</button>
 							</div>
@@ -125,6 +129,11 @@
 		`;
 
 		elements.newButton = document.getElementById('wn-new');
+		elements.layout = document.querySelector('.wn-layout');
+		elements.editor = document.querySelector('.wn-editor');
+		elements.search = document.getElementById('wn-search');
+		elements.saveState = document.getElementById('wn-save-state');
+		elements.closeEditor = document.getElementById('wn-close-editor');
 		elements.gridView = document.getElementById('wn-grid-view');
 		elements.listView = document.getElementById('wn-list-view');
 		elements.noteList = document.getElementById('wn-note-list');
@@ -152,6 +161,11 @@
 		elements.settingsStatus = document.getElementById('wn-settings-status');
 
 		elements.newButton.addEventListener('click', createNote);
+		elements.search.addEventListener('input', () => {
+			state.search = elements.search.value;
+			renderNoteList();
+		});
+		elements.closeEditor.addEventListener('click', closeEditor);
 		elements.gridView.addEventListener('click', () => setView('grid'));
 		elements.listView.addEventListener('click', () => setView('list'));
 		elements.content.addEventListener('input', onInput);
@@ -181,6 +195,8 @@
 
 	function setView(view) {
 		state.view = view;
+		elements.layout.classList.toggle('wn-grid-mode', view === 'grid');
+		elements.editor.classList.remove('wn-editor-open');
 		elements.noteList.className = 'wn-note-list ' + (view === 'grid' ? 'wn-grid' : 'wn-list');
 		elements.gridView.classList.toggle('active', view === 'grid');
 		elements.listView.classList.toggle('active', view === 'list');
@@ -205,15 +221,23 @@
 
 	function renderNoteList() {
 		elements.noteList.replaceChildren();
-		if (state.notes.length === 0) {
+		const query = state.search.trim().toLowerCase();
+		const notes = state.notes.filter(note => {
+			if (!query) {
+				return true;
+			}
+			return `${note.title} ${note.content} ${note.owner}`.toLowerCase().includes(query);
+		});
+
+		if (notes.length === 0) {
 			const empty = document.createElement('div');
 			empty.className = 'wn-list-empty';
-			empty.textContent = 'Keine Notizen';
+			empty.textContent = query ? 'Keine Notizen gefunden' : 'Keine Notizen';
 			elements.noteList.appendChild(empty);
 			return;
 		}
 
-		for (const note of state.notes) {
+		for (const note of notes) {
 			const card = document.createElement('button');
 			card.type = 'button';
 			card.className = 'wn-note-card' + (state.current && state.current.id === note.id ? ' active' : '');
@@ -244,6 +268,7 @@
 			elements.content.value = note.content;
 			elements.conflict.hidden = true;
 			setStatus('');
+			setSaveState('');
 			renderEditor();
 			renderNoteList();
 		} catch (error) {
@@ -275,6 +300,7 @@
 		state.current.content = elements.content.value;
 		state.dirty = true;
 		setStatus('Änderungen werden gespeichert …');
+		setSaveState('…');
 		window.clearTimeout(state.saveTimer);
 		state.saveTimer = window.setTimeout(saveNote, 600);
 	}
@@ -301,15 +327,18 @@
 			if (elements.content.value === content) {
 				state.dirty = false;
 				setStatus('Gespeichert');
+				setSaveState('✓', true);
 			} else {
 				state.dirty = true;
 				setStatus('Weitere Änderungen …');
+				setSaveState('…');
 				window.clearTimeout(state.saveTimer);
 				state.saveTimer = window.setTimeout(saveNote, 600);
 			}
 			renderNoteList();
 			return true;
 		} catch (error) {
+			setSaveState('!');
 			if (error.status === 409 && error.data && error.data.note) {
 				showConflict(error.data.note);
 			} else {
@@ -374,7 +403,29 @@
 		setStatus('Konflikt bei der Bearbeitung.');
 	}
 
+	function setSaveState(text, saved = false) {
+		elements.saveState.textContent = text;
+		elements.saveState.classList.toggle('saved', saved);
+	}
+
+	async function closeEditor() {
+		if (state.dirty && !(await saveNote())) {
+			return;
+		}
+		state.current = null;
+		state.dirty = false;
+		state.conflict = null;
+		elements.content.value = '';
+		elements.conflict.hidden = true;
+		setStatus('');
+		setSaveState('');
+		renderEditor();
+		renderNoteList();
+	}
+
 	function renderEditor() {
+		const openInGrid = state.view === 'grid' && state.current;
+		elements.editor.classList.toggle('wn-editor-open', openInGrid);
 		if (!state.current) {
 			elements.empty.hidden = false;
 			elements.note.hidden = true;

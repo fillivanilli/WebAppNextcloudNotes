@@ -253,6 +253,71 @@
 	color: var(--color-error);
 }
 
+.wn-layout {
+	position: relative;
+}
+
+.wn-search {
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0 0 12px;
+	padding: 8px;
+}
+
+.wn-save-state {
+	min-width: 20px;
+	color: var(--color-success);
+	font-size: 18px;
+}
+
+.wn-close-editor {
+	display: none;
+}
+
+.wn-layout.wn-grid-mode {
+	display: block;
+}
+
+.wn-grid-mode .wn-sidebar {
+	border-right: 0;
+}
+
+.wn-grid-mode .wn-note-list.wn-grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+.wn-grid-mode .wn-note-card {
+	flex: 1 1 180px;
+	min-width: 0;
+}
+
+.wn-grid-mode .wn-card-preview {
+	-webkit-line-clamp: 2;
+}
+
+.wn-grid-mode .wn-editor:not(.wn-editor-open) {
+	display: none;
+}
+
+.wn-editor.wn-editor-open {
+	position: absolute;
+	inset: 0;
+	z-index: 20;
+	display: flex;
+	background: var(--color-main-background);
+}
+
+.wn-grid-mode .wn-close-editor {
+	display: inline-block;
+}
+
+.wn-list .wn-card-preview {
+	-webkit-line-clamp: 1;
+	max-height: 1.4em;
+}
+
 @media (max-width: 800px) {
 	.wn-layout {
 		grid-template-columns: 1fr;
