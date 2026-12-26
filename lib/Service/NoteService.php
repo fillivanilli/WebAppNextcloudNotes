@@ -203,6 +203,7 @@ class NoteService {
 		$share->setShareType($shareType);
 		$share->setSharedWith($recipient);
 		$share->setPermissions($permissions);
+		$share->setSharedBy($userId);
 		$share->setShareOwner($note['owner']);
 		$this->shareManager->createShare($share);
 

@@ -23,11 +23,13 @@ class Application extends App implements IBootstrap {
 
 	public function boot(IBootContext $context): void {
 		$navigationManager = $context->getServerContainer()->get(INavigationManager::class);
-		$navigationManager->add(function () use ($context): ?array {
+		$urlGenerator = $context->getServerContainer()->get(IURLGenerator::class);
+		$navigationManager->add(function () use ($urlGenerator): ?array {
 			return [
 				'id' => self::APP_ID,
 				'name' => 'FillNotes',
-				'href' => $context->getServerContainer()->get(IURLGenerator::class)->linkToRoute('fillnotes.page.index'),
+				'href' => $urlGenerator->linkToRoute('fillnotes.page.index'),
+				'icon' => $urlGenerator->imagePath(self::APP_ID, 'fillnotes.png'),
 				'order' => 10,
 				'app' => self::APP_ID,
 			];
