@@ -344,6 +344,16 @@
 	overflow-y: auto;
 }
 
+.wn-editor-meta {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.wn-editor-header .wn-actions {
+	margin-left: auto;
+}
+
 @media (max-width: 800px) {
 	.wn-layout {
 		grid-template-columns: 1fr;

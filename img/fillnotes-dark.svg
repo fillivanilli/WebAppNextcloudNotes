@@ -1,3 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px">
-  <path fill="#000" fill-rule="evenodd" d="M240-840h480v640H240z M340-780h280v60H340z M340-660h280v60H340z M340-540h280v60H340z M340-420h180v60H340z"/>
+  <rect x="240" y="-840" width="480" height="640" rx="40" fill="#000"/>
+  <path d="M340-660h280v60H340z M340-480h280v60H340z M340-300h180v60H340z" fill="#fff"/>
 </svg>

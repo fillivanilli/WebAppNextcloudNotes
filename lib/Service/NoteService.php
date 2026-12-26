@@ -333,6 +333,9 @@ class NoteService {
 	public function listUsers(): array {
 		$userId = $this->currentUserId();
 		$users = $this->userManager->searchDisplayName('', 200);
+		if ($users === []) {
+			$users = $this->userManager->search('', 200);
+		}
 		$users = array_filter($users, static fn ($user): bool => $user->getUID() !== $userId);
 		$users = array_map(static fn ($user): array => [
 			'uid' => $user->getUID(),

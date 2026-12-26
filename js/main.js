@@ -80,11 +80,13 @@
 					<div id="wn-empty" class="wn-empty">Notiz auswählen oder neue Notiz erstellen.</div>
 					<div id="wn-note" hidden>
 						<header class="wn-editor-header">
-							<span id="wn-permission" class="wn-badge"></span>
-							<div class="wn-actions">
+							<div class="wn-editor-meta">
+								<span id="wn-permission" class="wn-badge"></span>
 								<span id="wn-save-state" class="wn-save-state" aria-live="polite"></span>
-								<button id="wn-share" class="button" type="button">Teilen</button>
+							</div>
+							<div class="wn-actions">
 								<button id="wn-delete" class="button danger" type="button">Löschen</button>
+								<button id="wn-share" class="button" type="button">Teilen</button>
 								<button id="wn-close-editor" class="button wn-close-editor" type="button">zur Übersicht</button>
 							</div>
 						</header>
@@ -102,8 +104,8 @@
 					</header>
 					<div id="wn-share-list"></div>
 					<form id="wn-share-form" class="wn-share-form">
-						<input id="wn-recipient" list="wn-user-list" placeholder="Benutzer auswählen oder Gruppen-ID" required>
-						<datalist id="wn-user-list"></datalist>
+						<select id="wn-recipient" required></select>
+						<input id="wn-recipient-manual" placeholder="Gruppen-ID (optional)" hidden>
 						<select id="wn-recipient-type">
 							<option value="user">Benutzer</option>
 							<option value="group">Gruppe</option>
@@ -155,7 +157,7 @@
 		elements.shareList = document.getElementById('wn-share-list');
 		elements.shareForm = document.getElementById('wn-share-form');
 		elements.recipient = document.getElementById('wn-recipient');
-		elements.userList = document.getElementById('wn-user-list');
+		elements.recipientManual = document.getElementById('wn-recipient-manual');
 		elements.recipientType = document.getElementById('wn-recipient-type');
 		elements.sharePermission = document.getElementById('wn-share-permission');
 		elements.shareStatus = document.getElementById('wn-share-status');
@@ -184,6 +186,8 @@
 			}
 		});
 		elements.shareForm.addEventListener('submit', createShare);
+		elements.recipientType.addEventListener('change', updateRecipientInput);
+		updateRecipientInput();
 		elements.settingsButton.addEventListener('click', openSettingsDialog);
 		elements.settingsClose.addEventListener('click', closeSettingsDialog);
 		elements.settingsBackdrop.addEventListener('click', event => {
@@ -492,10 +496,19 @@
 		}
 	}
 
+	function updateRecipientInput() {
+		const group = elements.recipientType.value === 'group';
+		elements.recipient.hidden = group;
+		elements.recipientManual.hidden = !group;
+		elements.recipient.required = !group;
+		elements.recipientManual.required = group;
+	}
+
 	async function openShareDialog() {
 		if (!state.current || state.current.permission !== 'owner') {
 			return;
 		}
+		updateRecipientInput();
 		elements.dialogBackdrop.hidden = false;
 		await Promise.all([loadShares(), loadUsers()]);
 	}
@@ -538,12 +551,16 @@
 	async function loadUsers() {
 		try {
 			const users = await api('', { base: usersApiBase });
-			elements.userList.replaceChildren();
+			elements.recipient.replaceChildren();
+			const placeholder = document.createElement('option');
+			placeholder.value = '';
+			placeholder.textContent = users.length ? 'Benutzer auswählen' : 'Keine Benutzer gefunden';
+			elements.recipient.appendChild(placeholder);
 			for (const user of users) {
 				const option = document.createElement('option');
 				option.value = user.uid;
-				option.label = user.name;
-				elements.userList.appendChild(option);
+				option.textContent = `${user.name} (${user.uid})`;
+				elements.recipient.appendChild(option);
 			}
 		} catch (error) {
 			elements.shareStatus.textContent = error.message;
@@ -582,7 +599,7 @@
 			await api('/' + state.current.id + '/shares', {
 				method: 'POST',
 				body: {
-					recipient: elements.recipient.value,
+					recipient: elements.recipientType.value === 'group' ? elements.recipientManual.value : elements.recipient.value,
 					type: elements.recipientType.value,
 					permission: elements.sharePermission.value,
 				},
