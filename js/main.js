@@ -22,8 +22,11 @@
 
 	async function api(path, options = {}) {
 		const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
-		if (window.OC && window.OC.requestToken) {
-			headers.requesttoken = window.OC.requestToken;
+		const requestToken = (window.OC && window.OC.requestToken)
+			|| document.querySelector('meta[name="requesttoken"]')?.getAttribute('content')
+			|| document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+		if (requestToken) {
+			headers.requesttoken = requestToken;
 		}
 		const response = await fetch((options.base || apiBase) + path, {
 			method: options.method || 'GET',
@@ -32,13 +35,16 @@
 			credentials: 'same-origin',
 		});
 		let data = null;
+		let raw = '';
 		try {
-			data = await response.json();
+			raw = await response.text();
+			data = raw ? JSON.parse(raw) : null;
 		} catch (error) {
 			data = null;
 		}
 		if (!response.ok) {
-			const requestError = new Error((data && data.error) || 'Anfrage fehlgeschlagen.');
+			const detail = (data && data.error) || raw.slice(0, 300) || `HTTP ${response.status}`;
+			const requestError = new Error(`HTTP ${response.status}: ${detail}`);
 			requestError.status = response.status;
 			requestError.data = data;
 			throw requestError;
