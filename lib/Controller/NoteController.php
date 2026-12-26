@@ -16,7 +16,7 @@ use OCP\Files\NotFoundException;
 use OCP\IRequest;
 
 class NoteController extends Controller {
-	public function __construct(private IRequest $request, private NoteService $notes) {
+	public function __construct(IRequest $request, private NoteService $notes) {
 		parent::__construct('webappnextcloudnotes', $request);
 	}
 
