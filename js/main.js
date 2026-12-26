@@ -8,6 +8,9 @@
 	const settingsApiBase = window.OC && typeof window.OC.generateUrl === 'function'
 		? window.OC.generateUrl('/apps/fillnotes/api/settings')
 		: '/apps/fillnotes/api/settings';
+	const usersApiBase = window.OC && typeof window.OC.generateUrl === 'function'
+		? window.OC.generateUrl('/apps/fillnotes/api/users')
+		: '/apps/fillnotes/api/users';
 	const state = {
 		notes: [],
 		current: null,
@@ -79,9 +82,9 @@
 							<span id="wn-permission" class="wn-badge"></span>
 							<div class="wn-actions">
 								<span id="wn-save-state" class="wn-save-state" aria-live="polite"></span>
-								<button id="wn-close-editor" class="button wn-close-editor" type="button">Zurück</button>
 								<button id="wn-share" class="button" type="button">Teilen</button>
 								<button id="wn-delete" class="button danger" type="button">Löschen</button>
+								<button id="wn-close-editor" class="button wn-close-editor" type="button">zur Übersicht</button>
 							</div>
 						</header>
 						<textarea id="wn-content" placeholder="Notiz…"></textarea>
@@ -98,7 +101,8 @@
 					</header>
 					<div id="wn-share-list"></div>
 					<form id="wn-share-form" class="wn-share-form">
-						<input id="wn-recipient" placeholder="Nextcloud-Benutzer oder Gruppen-ID" required>
+						<input id="wn-recipient" list="wn-user-list" placeholder="Benutzer auswählen oder Gruppen-ID" required>
+						<datalist id="wn-user-list"></datalist>
 						<select id="wn-recipient-type">
 							<option value="user">Benutzer</option>
 							<option value="group">Gruppe</option>
@@ -150,6 +154,7 @@
 		elements.shareList = document.getElementById('wn-share-list');
 		elements.shareForm = document.getElementById('wn-share-form');
 		elements.recipient = document.getElementById('wn-recipient');
+		elements.userList = document.getElementById('wn-user-list');
 		elements.recipientType = document.getElementById('wn-recipient-type');
 		elements.sharePermission = document.getElementById('wn-share-permission');
 		elements.shareStatus = document.getElementById('wn-share-status');
@@ -187,13 +192,13 @@
 		});
 		elements.settingsForm.addEventListener('submit', saveSettings);
 
-		setView('grid');
+		loadPreferences();
 		loadNotes();
 		window.setInterval(pollNote, 2000);
 		window.setInterval(loadNotes, 5000);
 	}
 
-	function setView(view) {
+	function setView(view, persist = true) {
 		state.view = view;
 		elements.layout.classList.toggle('wn-grid-mode', view === 'grid');
 		elements.editor.classList.remove('wn-editor-open');
@@ -201,6 +206,18 @@
 		elements.gridView.classList.toggle('active', view === 'grid');
 		elements.listView.classList.toggle('active', view === 'list');
 		renderNoteList();
+		if (persist) {
+			api('', { method: 'POST', base: settingsApiBase, body: { view } }).catch(() => {});
+		}
+	}
+
+	async function loadPreferences() {
+		try {
+			const data = await api('', { base: settingsApiBase });
+			setView(data.view === 'list' ? 'list' : 'grid', false);
+		} catch (error) {
+			setView('grid', false);
+		}
 	}
 
 	async function loadNotes() {
@@ -217,6 +234,11 @@
 		} catch (error) {
 			setStatus(error.message);
 		}
+	}
+
+	function sharedText(note) {
+		const shared = Array.isArray(note.shared_with) ? note.shared_with.filter(Boolean) : [];
+		return shared.length ? 'geteilt mit: ' + shared.join(', ') : '';
 	}
 
 	function renderNoteList() {
@@ -248,7 +270,8 @@
 			preview.className = 'wn-card-preview';
 			preview.textContent = utils.notePreview(note.content);
 			const meta = document.createElement('small');
-			meta.textContent = utils.permissionLabel(note.permission);
+			meta.textContent = sharedText(note);
+			meta.hidden = !meta.textContent;
 			card.append(title, preview, meta);
 			card.addEventListener('click', () => selectNote(note.id));
 			elements.noteList.appendChild(card);
@@ -440,7 +463,9 @@
 		if (!state.current) {
 			return;
 		}
-		elements.permission.textContent = utils.permissionLabel(state.current.permission);
+		const shared = sharedText(state.current);
+		elements.permission.textContent = shared;
+		elements.permission.hidden = !shared;
 		elements.shareButton.hidden = state.current.permission !== 'owner';
 		elements.deleteButton.hidden = state.current.permission !== 'owner';
 		elements.content.readOnly = !utils.canEdit(state.current.permission);
@@ -471,7 +496,7 @@
 			return;
 		}
 		elements.dialogBackdrop.hidden = false;
-		await loadShares();
+		await Promise.all([loadShares(), loadUsers()]);
 	}
 
 	function closeShareDialog() {
@@ -506,6 +531,21 @@
 			await loadNotes();
 		} catch (error) {
 			elements.settingsStatus.textContent = error.message;
+		}
+	}
+
+	async function loadUsers() {
+		try {
+			const users = await api('', { base: usersApiBase });
+			elements.userList.replaceChildren();
+			for (const user of users) {
+				const option = document.createElement('option');
+				option.value = user.uid;
+				option.label = user.name;
+				elements.userList.appendChild(option);
+			}
+		} catch (error) {
+			elements.shareStatus.textContent = error.message;
 		}
 	}
 

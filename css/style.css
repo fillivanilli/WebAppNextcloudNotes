@@ -318,6 +318,32 @@
 	max-height: 1.4em;
 }
 
+#wn-app,
+#wn-app * {
+	box-sizing: border-box;
+}
+
+.wn-layout,
+.wn-sidebar,
+.wn-note-list {
+	max-width: 100%;
+	overflow-x: hidden;
+}
+
+.wn-layout:not(.wn-grid-mode) {
+	height: calc(100vh - 48px);
+}
+
+.wn-layout:not(.wn-grid-mode) .wn-sidebar,
+.wn-layout:not(.wn-grid-mode) .wn-editor {
+	max-height: calc(100vh - 48px);
+	overflow-y: auto;
+}
+
+.wn-editor.wn-editor-open {
+	overflow-y: auto;
+}
+
 @media (max-width: 800px) {
 	.wn-layout {
 		grid-template-columns: 1fr;

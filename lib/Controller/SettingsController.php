@@ -21,7 +21,10 @@ class SettingsController extends Controller {
 	#[NoAdminRequired]
 	public function index(): DataResponse|JSONResponse {
 		try {
-			return new DataResponse(['folder' => $this->notes->getNotesFolder()]);
+			return new DataResponse([
+				'folder' => $this->notes->getNotesFolder(),
+				'view' => $this->notes->getViewPreference(),
+			]);
 		} catch (\Throwable $e) {
 			return $this->error($e);
 		}
@@ -30,9 +33,29 @@ class SettingsController extends Controller {
 	#[NoAdminRequired]
 	public function update(): DataResponse|JSONResponse {
 		try {
-			$folder = (string)$this->request->getParam('folder', '');
-			$this->notes->setNotesFolder($folder);
-			return new DataResponse(['folder' => $this->notes->getNotesFolder()]);
+			$folder = $this->request->getParam('folder');
+			if ($folder !== null) {
+				$this->notes->setNotesFolder((string)$folder);
+			}
+
+			$view = $this->request->getParam('view');
+			if ($view !== null) {
+				$this->notes->setViewPreference((string)$view);
+			}
+
+			return new DataResponse([
+				'folder' => $this->notes->getNotesFolder(),
+				'view' => $this->notes->getViewPreference(),
+			]);
+		} catch (\Throwable $e) {
+			return $this->error($e);
+		}
+	}
+
+	#[NoAdminRequired]
+	public function users(): DataResponse|JSONResponse {
+		try {
+			return new DataResponse($this->notes->listUsers());
 		} catch (\Throwable $e) {
 			return $this->error($e);
 		}

@@ -54,6 +54,7 @@ class NoteService {
 
 			try {
 				$note = $this->mapNote($node, $share->getShareOwner(), $permission);
+				$note['shared_with'] = [$note['owner']];
 			} catch (\Throwable) {
 				continue;
 			}
@@ -83,7 +84,12 @@ class NoteService {
 			throw new NotFoundException('Notiz nicht gefunden.');
 		}
 
-		return $this->mapNote($file, $owner, $permission);
+		$note = $this->mapNote($file, $owner, $permission);
+		if ($permission === 'owner') {
+			return $this->withSharedRecipients($note, $file);
+		}
+		$note['shared_with'] = [$owner];
+		return $note;
 	}
 
 	public function createNote(string $title, string $content): array {
@@ -233,7 +239,7 @@ class NoteService {
 			}
 
 			try {
-				$notes[] = $this->mapNote($node, $userId, 'owner');
+				$notes[] = $this->withSharedRecipients($this->mapNote($node, $userId, 'owner'), $node);
 			} catch (\Throwable) {
 			}
 		}
@@ -310,6 +316,30 @@ class NoteService {
 			$this->shareManager->getSharesBy($owner, IShare::TYPE_USER, $file),
 			$this->shareManager->getSharesBy($owner, IShare::TYPE_GROUP, $file),
 		);
+	}
+
+	public function getViewPreference(): string {
+		$view = $this->config->getUserValue($this->currentUserId(), 'fillnotes', 'view', 'grid');
+		return in_array($view, ['grid', 'list'], true) ? $view : 'grid';
+	}
+
+	public function setViewPreference(string $view): void {
+		if (!in_array($view, ['grid', 'list'], true)) {
+			throw new \InvalidArgumentException('Ungültige Ansicht.');
+		}
+		$this->config->setUserValue($this->currentUserId(), 'fillnotes', 'view', $view);
+	}
+
+	public function listUsers(): array {
+		$userId = $this->currentUserId();
+		$users = $this->userManager->searchDisplayName('', 200);
+		$users = array_filter($users, static fn ($user): bool => $user->getUID() !== $userId);
+		$users = array_map(static fn ($user): array => [
+			'uid' => $user->getUID(),
+			'name' => $user->getDisplayName() ?: $user->getUID(),
+		], $users);
+		usort($users, static fn (array $a, array $b): int => $a['name'] <=> $b['name']);
+		return array_values($users);
 	}
 
 	public function getNotesFolder(): string {
@@ -407,6 +437,22 @@ class NoteService {
 		return $title === '' ? 'Notiz' : $title;
 	}
 
+	private function withSharedRecipients(array $note, File $file): array {
+		$note['shared_with'] = [];
+
+		if ($note['permission'] === 'owner') {
+			try {
+				$note['shared_with'] = array_values(array_unique(array_map(
+					static fn (IShare $share): string => $share->getSharedWith(),
+					$this->getSharesForFile($file, $note['owner']),
+				)));
+			} catch (\Throwable) {
+			}
+		}
+
+		return $note;
+	}
+
 	private function mapNote(File $file, string $owner, string $permission): array {
 		$content = $file->getContent();
 		$fallback = pathinfo($file->getName(), PATHINFO_FILENAME);
@@ -421,6 +467,7 @@ class NoteService {
 			'created_at' => $mtime,
 			'updated_at' => $mtime,
 			'permission' => $permission,
+			'shared_with' => [],
 		];
 	}
 
