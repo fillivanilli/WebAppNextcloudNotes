@@ -27,6 +27,7 @@
 	async function api(path, options = {}) {
 		const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
 		const requestToken = (window.OC && window.OC.requestToken)
+			|| document.querySelector('head[data-requesttoken]')?.getAttribute('data-requesttoken')
 			|| document.querySelector('meta[name="requesttoken"]')?.getAttribute('content')
 			|| document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 		if (requestToken) {
