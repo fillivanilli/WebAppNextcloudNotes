@@ -1,0 +1,455 @@
+(function () {
+	'use strict';
+
+	const utils = window.NotesWebUtils;
+	const apiBase = window.OC && typeof window.OC.generateUrl === 'function'
+		? window.OC.generateUrl('/apps/webappnextcloudnotes/api/notes')
+		: '/apps/webappnextcloudnotes/api/notes';
+	const state = {
+		notes: [],
+		current: null,
+		baseRevision: '',
+		dirty: false,
+		saving: false,
+		conflict: null,
+		view: 'grid',
+		saveTimer: null,
+	};
+	const elements = {};
+
+	async function api(path, options = {}) {
+		const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+		if (window.OC && window.OC.requestToken) {
+			headers.requesttoken = window.OC.requestToken;
+		}
+		const response = await fetch(apiBase + path, {
+			method: options.method || 'GET',
+			headers,
+			body: options.body ? JSON.stringify(options.body) : undefined,
+			credentials: 'same-origin',
+		});
+		let data = null;
+		try {
+			data = await response.json();
+		} catch (error) {
+			data = null;
+		}
+		if (!response.ok) {
+			const requestError = new Error((data && data.error) || 'Anfrage fehlgeschlagen.');
+			requestError.status = response.status;
+			requestError.data = data;
+			throw requestError;
+		}
+		return data;
+	}
+
+	function init() {
+		const root = document.getElementById('wn-app');
+		root.innerHTML = `
+			<div class="wn-layout">
+				<aside class="wn-sidebar">
+					<div class="wn-sidebar-header">
+						<h1>Notes Web</h1>
+						<button id="wn-new" class="button primary" type="button">+ Notiz</button>
+					</div>
+					<div class="wn-view-toggle">
+						<button id="wn-grid-view" class="button" type="button">Kacheln</button>
+						<button id="wn-list-view" class="button" type="button">Liste</button>
+					</div>
+					<div id="wn-note-list" class="wn-note-list wn-grid"></div>
+				</aside>
+				<section class="wn-editor">
+					<div id="wn-empty" class="wn-empty">Notiz auswählen oder neue Notiz erstellen.</div>
+					<div id="wn-note" hidden>
+						<header class="wn-editor-header">
+							<span id="wn-permission" class="wn-badge"></span>
+							<div class="wn-actions">
+								<button id="wn-share" class="button" type="button">Teilen</button>
+								<button id="wn-delete" class="button danger" type="button">Löschen</button>
+							</div>
+						</header>
+						<textarea id="wn-content" placeholder="Notiz…"></textarea>
+						<div id="wn-status" class="wn-status"></div>
+						<div id="wn-conflict" class="wn-conflict" hidden></div>
+					</div>
+				</section>
+			</div>
+			<div id="wn-dialog-backdrop" class="wn-dialog-backdrop" hidden>
+				<div class="wn-dialog" role="dialog" aria-modal="true" aria-label="Notiz teilen">
+					<header class="wn-dialog-header">
+						<h2>Notiz teilen</h2>
+						<button id="wn-dialog-close" class="button" type="button">×</button>
+					</header>
+					<div id="wn-share-list"></div>
+					<form id="wn-share-form" class="wn-share-form">
+						<input id="wn-recipient" placeholder="Nextcloud-Benutzer oder Gruppen-ID" required>
+						<select id="wn-recipient-type">
+							<option value="user">Benutzer</option>
+							<option value="group">Gruppe</option>
+						</select>
+						<select id="wn-share-permission">
+							<option value="read">Lesen</option>
+							<option value="edit">Bearbeiten</option>
+						</select>
+						<button class="button primary" type="submit">Teilen</button>
+					</form>
+					<div id="wn-share-status" class="wn-status"></div>
+				</div>
+			</div>
+		`;
+
+		elements.newButton = document.getElementById('wn-new');
+		elements.gridView = document.getElementById('wn-grid-view');
+		elements.listView = document.getElementById('wn-list-view');
+		elements.noteList = document.getElementById('wn-note-list');
+		elements.empty = document.getElementById('wn-empty');
+		elements.note = document.getElementById('wn-note');
+		elements.permission = document.getElementById('wn-permission');
+		elements.shareButton = document.getElementById('wn-share');
+		elements.deleteButton = document.getElementById('wn-delete');
+		elements.content = document.getElementById('wn-content');
+		elements.status = document.getElementById('wn-status');
+		elements.conflict = document.getElementById('wn-conflict');
+		elements.dialogBackdrop = document.getElementById('wn-dialog-backdrop');
+		elements.dialogClose = document.getElementById('wn-dialog-close');
+		elements.shareList = document.getElementById('wn-share-list');
+		elements.shareForm = document.getElementById('wn-share-form');
+		elements.recipient = document.getElementById('wn-recipient');
+		elements.recipientType = document.getElementById('wn-recipient-type');
+		elements.sharePermission = document.getElementById('wn-share-permission');
+		elements.shareStatus = document.getElementById('wn-share-status');
+
+		elements.newButton.addEventListener('click', createNote);
+		elements.gridView.addEventListener('click', () => setView('grid'));
+		elements.listView.addEventListener('click', () => setView('list'));
+		elements.content.addEventListener('input', onInput);
+		elements.shareButton.addEventListener('click', openShareDialog);
+		elements.deleteButton.addEventListener('click', deleteNote);
+		elements.dialogClose.addEventListener('click', closeShareDialog);
+		elements.dialogBackdrop.addEventListener('click', event => {
+			if (event.target === elements.dialogBackdrop) {
+				closeShareDialog();
+			}
+		});
+		elements.shareForm.addEventListener('submit', createShare);
+
+		setView('grid');
+		loadNotes();
+		window.setInterval(pollNote, 2000);
+		window.setInterval(loadNotes, 5000);
+	}
+
+	function setView(view) {
+		state.view = view;
+		elements.noteList.className = 'wn-note-list ' + (view === 'grid' ? 'wn-grid' : 'wn-list');
+		elements.gridView.classList.toggle('active', view === 'grid');
+		elements.listView.classList.toggle('active', view === 'list');
+		renderNoteList();
+	}
+
+	async function loadNotes() {
+		try {
+			state.notes = await api('');
+			if (state.current) {
+				const updated = state.notes.find(note => note.id === state.current.id);
+				if (updated) {
+					state.current.permission = updated.permission;
+					renderEditorHeader();
+				}
+			}
+			renderNoteList();
+		} catch (error) {
+			setStatus(error.message);
+		}
+	}
+
+	function renderNoteList() {
+		elements.noteList.replaceChildren();
+		if (state.notes.length === 0) {
+			const empty = document.createElement('div');
+			empty.className = 'wn-list-empty';
+			empty.textContent = 'Keine Notizen';
+			elements.noteList.appendChild(empty);
+			return;
+		}
+
+		for (const note of state.notes) {
+			const card = document.createElement('button');
+			card.type = 'button';
+			card.className = 'wn-note-card' + (state.current && state.current.id === note.id ? ' active' : '');
+			const title = document.createElement('span');
+			title.className = 'wn-card-title';
+			title.textContent = utils.noteTitle(note);
+			const preview = document.createElement('span');
+			preview.className = 'wn-card-preview';
+			preview.textContent = utils.notePreview(note.content);
+			const meta = document.createElement('small');
+			meta.textContent = utils.permissionLabel(note.permission);
+			card.append(title, preview, meta);
+			card.addEventListener('click', () => selectNote(note.id));
+			elements.noteList.appendChild(card);
+		}
+	}
+
+	async function selectNote(id) {
+		if (state.dirty && !(await saveNote())) {
+			return;
+		}
+		try {
+			const note = await api('/' + id);
+			state.current = note;
+			state.baseRevision = note.revision;
+			state.dirty = false;
+			state.conflict = null;
+			elements.content.value = note.content;
+			elements.conflict.hidden = true;
+			setStatus('');
+			renderEditor();
+			renderNoteList();
+		} catch (error) {
+			setStatus(error.message);
+		}
+	}
+
+	async function createNote() {
+		if (state.dirty && !(await saveNote())) {
+			return;
+		}
+		try {
+			const note = await api('', {
+				method: 'POST',
+				body: { title: 'Neue Notiz', content: '# Neue Notiz\n\n' },
+			});
+			state.notes.unshift(note);
+			await selectNote(note.id);
+			elements.content.focus();
+		} catch (error) {
+			setStatus(error.message);
+		}
+	}
+
+	function onInput() {
+		if (!state.current) {
+			return;
+		}
+		state.current.content = elements.content.value;
+		state.dirty = true;
+		setStatus('Änderungen werden gespeichert …');
+		window.clearTimeout(state.saveTimer);
+		state.saveTimer = window.setTimeout(saveNote, 600);
+	}
+
+	async function saveNote() {
+		window.clearTimeout(state.saveTimer);
+		if (!state.current || !state.dirty || state.saving) {
+			return !state.dirty;
+		}
+		if (!utils.canEdit(state.current.permission)) {
+			setStatus('Diese Notiz ist nur zum Lesen freigegeben.');
+			return false;
+		}
+
+		state.saving = true;
+		const content = elements.content.value;
+		try {
+			const note = await api('/' + state.current.id, {
+				method: 'PUT',
+				body: { base_revision: state.baseRevision, content },
+			});
+			state.current = note;
+			state.baseRevision = note.revision;
+			if (elements.content.value === content) {
+				state.dirty = false;
+				setStatus('Gespeichert');
+			} else {
+				state.dirty = true;
+				setStatus('Weitere Änderungen …');
+				window.clearTimeout(state.saveTimer);
+				state.saveTimer = window.setTimeout(saveNote, 600);
+			}
+			renderNoteList();
+			return true;
+		} catch (error) {
+			if (error.status === 409 && error.data && error.data.note) {
+				showConflict(error.data.note);
+			} else {
+				setStatus(error.message);
+			}
+			return false;
+		} finally {
+			state.saving = false;
+		}
+	}
+
+	async function pollNote() {
+		if (!state.current || state.dirty || state.saving || state.conflict) {
+			return;
+		}
+		try {
+			const note = await api('/' + state.current.id);
+			if (note.revision !== state.baseRevision) {
+				state.current = note;
+				state.baseRevision = note.revision;
+				elements.content.value = note.content;
+				setStatus('Aktualisiert');
+				renderNoteList();
+			}
+		} catch (error) {
+			return;
+		}
+	}
+
+	function showConflict(serverNote) {
+		state.conflict = serverNote;
+		elements.conflict.replaceChildren();
+		elements.conflict.hidden = false;
+		const message = document.createElement('div');
+		message.textContent = 'Die Notiz wurde zwischenzeitlich verändert. Bitte eine Version wählen.';
+		const useServer = document.createElement('button');
+		useServer.type = 'button';
+		useServer.className = 'button';
+		useServer.textContent = 'Neuere Version verwenden';
+		useServer.addEventListener('click', () => {
+			state.current = serverNote;
+			state.baseRevision = serverNote.revision;
+			state.dirty = false;
+			state.conflict = null;
+			elements.content.value = serverNote.content;
+			elements.conflict.hidden = true;
+			setStatus('Neuere Version übernommen');
+		});
+		const overwrite = document.createElement('button');
+		overwrite.type = 'button';
+		overwrite.className = 'button danger';
+		overwrite.textContent = 'Meine Version überschreiben';
+		overwrite.addEventListener('click', async () => {
+			state.current = serverNote;
+			state.baseRevision = serverNote.revision;
+			state.conflict = null;
+			elements.conflict.hidden = true;
+			state.dirty = true;
+			await saveNote();
+		});
+		elements.conflict.append(message, useServer, overwrite);
+		setStatus('Konflikt bei der Bearbeitung.');
+	}
+
+	function renderEditor() {
+		if (!state.current) {
+			elements.empty.hidden = false;
+			elements.note.hidden = true;
+			return;
+		}
+		elements.empty.hidden = true;
+		elements.note.hidden = false;
+		renderEditorHeader();
+	}
+
+	function renderEditorHeader() {
+		if (!state.current) {
+			return;
+		}
+		elements.permission.textContent = utils.permissionLabel(state.current.permission);
+		elements.shareButton.hidden = state.current.permission !== 'owner';
+		elements.deleteButton.hidden = state.current.permission !== 'owner';
+		elements.content.readOnly = !utils.canEdit(state.current.permission);
+	}
+
+	async function deleteNote() {
+		if (!state.current || state.current.permission !== 'owner') {
+			return;
+		}
+		if (!window.confirm('Diese Notiz und alle Freigaben löschen?')) {
+			return;
+		}
+		try {
+			await api('/' + state.current.id, { method: 'DELETE' });
+			state.current = null;
+			state.dirty = false;
+			state.conflict = null;
+			elements.content.value = '';
+			renderEditor();
+			await loadNotes();
+		} catch (error) {
+			setStatus(error.message);
+		}
+	}
+
+	async function openShareDialog() {
+		if (!state.current || state.current.permission !== 'owner') {
+			return;
+		}
+		elements.dialogBackdrop.hidden = false;
+		await loadShares();
+	}
+
+	function closeShareDialog() {
+		elements.dialogBackdrop.hidden = true;
+	}
+
+	async function loadShares() {
+		try {
+			const shares = await api('/' + state.current.id + '/shares');
+			renderShares(shares);
+		} catch (error) {
+			elements.shareStatus.textContent = error.message;
+		}
+	}
+
+	function renderShares(shares) {
+		elements.shareList.replaceChildren();
+		for (const share of shares) {
+			const row = document.createElement('div');
+			row.className = 'wn-share-row';
+			const label = document.createElement('span');
+			label.textContent = share.recipient + ' · ' + (share.type === 'user' ? 'Benutzer' : 'Gruppe') + ' · ' + (share.permission === 'edit' ? 'Bearbeiten' : 'Lesen');
+			const remove = document.createElement('button');
+			remove.type = 'button';
+			remove.className = 'button danger';
+			remove.textContent = 'Entfernen';
+			remove.addEventListener('click', () => removeShare(share.id));
+			row.append(label, remove);
+			elements.shareList.appendChild(row);
+		}
+	}
+
+	async function createShare(event) {
+		event.preventDefault();
+		try {
+			await api('/' + state.current.id + '/shares', {
+				method: 'POST',
+				body: {
+					recipient: elements.recipient.value,
+					type: elements.recipientType.value,
+					permission: elements.sharePermission.value,
+				},
+			});
+			elements.recipient.value = '';
+			elements.shareStatus.textContent = 'Freigabe gespeichert.';
+			await loadShares();
+			await loadNotes();
+		} catch (error) {
+			elements.shareStatus.textContent = error.message;
+		}
+	}
+
+	async function removeShare(shareId) {
+		try {
+			await api('/' + state.current.id + '/shares/' + shareId, { method: 'DELETE' });
+			await loadShares();
+			await loadNotes();
+		} catch (error) {
+			elements.shareStatus.textContent = error.message;
+		}
+	}
+
+	function setStatus(text) {
+		elements.status.textContent = text;
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', init);
+	} else {
+		init();
+	}
+})();

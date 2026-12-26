@@ -1,1 +1,37 @@
 # WebAppNextcloudNotes
+
+Responsive Nextcloud-Web-App für Notizen im Google-Keep-Stil.
+
+## Funktionen
+
+- Listen- und Kachelansicht für Notizen
+- Eigene `.md`-Notizen im Nextcloud-Notes-Ordner anzeigen, erstellen, bearbeiten und löschen
+- Von anderen Nextcloud-Nutzern oder Gruppen freigegebene Notizen einbinden
+- Freigabe eigener Notizen an Nextcloud-Benutzer oder Gruppen mit Lese- oder Bearbeitungsrecht
+- Automatisches Speichern und Konfliktdialog bei gleichzeitigen Änderungen
+
+## Anforderungen
+
+- Nextcloud 28 bis 35
+- PHP 8.1 oder neuer
+- Nextcloud-App `notes` und Dateifreigaben müssen aktiviert sein
+
+## Installation
+
+Die App in das Nextcloud-Apps-Verzeichnis kopieren und `webappnextcloudnotes` aktivieren. Es sind keine eigenen Datenbanktabellen erforderlich; Notizen bleiben als `.md`-Dateien im Nextcloud-Notes-Ordner.
+
+## Entwicklung
+
+Backend: PHP mit Nextcloud App Framework und Nextcloud Files/Sharing APIs. Frontend: Vanilla JavaScript ohne Build-Schritt oder npm-Abhängigkeiten.
+
+Frontend-Checks:
+
+```bash
+node --check js/utils.js
+node --check js/main.js
+node tests/utils.test.js
+```
+
+## Hinweis
+
+Die App verwendet Polling für die Aktualisierung offener Notizen. Bei überlappenden gleichzeitigen Änderungen wird ein Konfliktdialog angezeigt.
