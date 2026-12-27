@@ -22,6 +22,10 @@
 		view: 'grid',
 		search: '',
 		saveTimer: null,
+		contextNoteId: null,
+		contextTimer: null,
+		contextStart: null,
+		suppressContextClick: false,
 	};
 	const elements = {};
 
@@ -161,6 +165,10 @@
 					<div id="wn-settings-status" class="wn-status"></div>
 				</div>
 			</div>
+			<div id="wn-context-menu" class="wn-context-menu" role="menu" hidden>
+				<button id="wn-context-share" class="button" type="button" role="menuitem">Teilen</button>
+				<button id="wn-context-delete" class="button danger" type="button" role="menuitem">Löschen</button>
+			</div>
 		`;
 
 		elements.newButton = document.getElementById('wn-new');
@@ -196,6 +204,32 @@
 		elements.settingsForm = document.getElementById('wn-settings-form');
 		elements.folderInput = document.getElementById('wn-folder-input');
 		elements.settingsStatus = document.getElementById('wn-settings-status');
+		elements.contextMenu = document.getElementById('wn-context-menu');
+		elements.contextShare = document.getElementById('wn-context-share');
+		elements.contextDelete = document.getElementById('wn-context-delete');
+
+		elements.contextShare.addEventListener('click', () => {
+			const id = state.contextNoteId;
+			closeContextMenu();
+			shareNoteById(id);
+		});
+		elements.contextDelete.addEventListener('click', () => {
+			const id = state.contextNoteId;
+			closeContextMenu();
+			deleteNoteById(id);
+		});
+		document.addEventListener('click', event => {
+			if (!elements.contextMenu.hidden && !elements.contextMenu.contains(event.target)) {
+				closeContextMenu();
+			}
+		});
+		document.addEventListener('keydown', event => {
+			if (event.key === 'Escape') {
+				closeContextMenu();
+			}
+		});
+		document.addEventListener('scroll', closeContextMenu, true);
+		window.addEventListener('resize', closeContextMenu);
 
 		elements.newButton.addEventListener('click', createNote);
 		elements.search.addEventListener('input', () => {
@@ -318,9 +352,81 @@
 			meta.textContent = sharedText(note);
 			meta.hidden = !meta.textContent;
 			card.append(title, preview, meta);
-			card.addEventListener('click', () => selectNote(note.id));
+			card.addEventListener('contextmenu', event => {
+				event.preventDefault();
+				openContextMenu(note.id, event.clientX, event.clientY);
+			});
+			card.addEventListener('pointerdown', event => startContextTimer(event, note.id));
+			card.addEventListener('pointermove', cancelContextTimerIfMoved);
+			card.addEventListener('pointerup', cancelContextTimer);
+			card.addEventListener('pointercancel', cancelContextTimer);
+			card.addEventListener('click', event => {
+				if (state.suppressContextClick) {
+					state.suppressContextClick = false;
+					event.preventDefault();
+					event.stopPropagation();
+					return;
+				}
+				selectNote(note.id);
+			});
 			elements.noteList.appendChild(card);
 		}
+	}
+
+	function cancelContextTimer() {
+		if (state.contextTimer) {
+			window.clearTimeout(state.contextTimer);
+			state.contextTimer = null;
+		}
+		state.contextStart = null;
+	}
+
+	function cancelContextTimerIfMoved(event) {
+		if (!state.contextStart) {
+			return;
+		}
+		const distance = Math.hypot(event.clientX - state.contextStart.x, event.clientY - state.contextStart.y);
+		if (distance > 10) {
+			cancelContextTimer();
+		}
+	}
+
+	function startContextTimer(event, noteId) {
+		if (event.pointerType === 'mouse') {
+			return;
+		}
+		const note = state.notes.find(item => item.id === noteId);
+		if (!note || note.permission !== 'owner') {
+			return;
+		}
+		cancelContextTimer();
+		state.contextStart = { x: event.clientX, y: event.clientY };
+		state.contextTimer = window.setTimeout(() => {
+			state.contextTimer = null;
+			state.contextStart = null;
+			state.suppressContextClick = true;
+			openContextMenu(noteId, event.clientX, event.clientY);
+		}, 500);
+	}
+
+	function openContextMenu(noteId, x, y) {
+		const note = state.notes.find(item => item.id === noteId);
+		if (!note || note.permission !== 'owner') {
+			return;
+		}
+		state.contextNoteId = noteId;
+		elements.contextMenu.hidden = false;
+		const rect = elements.contextMenu.getBoundingClientRect();
+		const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
+		const top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
+		elements.contextMenu.style.left = left + 'px';
+		elements.contextMenu.style.top = top + 'px';
+	}
+
+	function closeContextMenu() {
+		elements.contextMenu.hidden = true;
+		state.contextNoteId = null;
+		cancelContextTimer();
 	}
 
 	async function selectNote(id) {
@@ -363,6 +469,7 @@
 
 	function setEditorContent(markdown) {
 		elements.content.innerHTML = editor.markdownToHtml(markdown);
+		normalizeChecklistDom();
 	}
 
 	function getEditorContent() {
@@ -375,6 +482,7 @@
 		if (!state.current) {
 			return;
 		}
+		normalizeChecklistDom();
 		state.current.content = getEditorContent();
 		state.dirty = true;
 		setStatus('Änderungen werden gespeichert …');
@@ -482,16 +590,73 @@
 		placeCaret(replacement);
 	}
 
+	function normalizeChecklistDom() {
+		for (const list of elements.content.querySelectorAll('ul')) {
+			for (const child of Array.from(list.childNodes)) {
+				if (child.tagName === 'LI') {
+					continue;
+				}
+				if ((child.nodeType === 3 && !child.textContent.trim())
+					|| (child.nodeType === 1 && !child.textContent.trim() && !child.querySelector('input, img'))) {
+					child.remove();
+				}
+			}
+		}
+		for (const item of elements.content.querySelectorAll('li.wn-task')) {
+			for (const child of Array.from(item.children)) {
+				if (child.tagName === 'DIV' || child.tagName === 'P') {
+					while (child.firstChild) {
+						item.insertBefore(child.firstChild, child);
+					}
+					child.remove();
+				} else if (child.tagName === 'BR' && !child.nextSibling) {
+					child.remove();
+				}
+			}
+		}
+	}
+
+	function ensureBlockForSelection() {
+		const selection = window.getSelection();
+		if (!selection.rangeCount) {
+			return null;
+		}
+		const range = selection.getRangeAt(0);
+		let container = range.startContainer;
+		if (container === elements.content) {
+			container = container.childNodes[range.startOffset] || container.childNodes[range.startOffset - 1] || container;
+		}
+		if (container === elements.content && !container.childNodes.length) {
+			const paragraph = document.createElement('p');
+			paragraph.appendChild(document.createElement('br'));
+			elements.content.appendChild(paragraph);
+			placeCaret(paragraph);
+			return paragraph;
+		}
+		const tagName = container.tagName || '';
+		if (container.parentElement === elements.content && !/^(P|DIV|H[1-6]|UL|OL|LI)$/.test(tagName)) {
+			const paragraph = document.createElement('p');
+			container.parentNode.insertBefore(paragraph, container);
+			paragraph.appendChild(container);
+			placeCaret(paragraph);
+			return paragraph;
+		}
+		return closestBlock(container) || closestBlock(range.commonAncestorContainer);
+	}
+
 	function adjustHeading(direction) {
 		const selection = window.getSelection();
 		if (!selection.rangeCount) {
 			return;
 		}
-		const block = closestBlock(selection.anchorNode);
-		const currentLevel = block && /^H[1-6]$/.test(block.tagName) ? Number(block.tagName[1]) : 0;
+		const block = ensureBlockForSelection();
+		if (!block) {
+			return;
+		}
+		const currentLevel = /^H[1-6]$/.test(block.tagName) ? Number(block.tagName[1]) : 0;
 		const nextLevel = editor.nextHeadingLevel(currentLevel, direction);
-		const hasNestedBlock = block && block.querySelector('ul, ol, p, div, h1, h2, h3, h4, h5, h6');
-		if (block && !hasNestedBlock) {
+		const hasNestedBlock = block.querySelector('ul, ol, p, div, h1, h2, h3, h4, h5, h6');
+		if (!hasNestedBlock) {
 			setBlockHeading(block, nextLevel);
 			return;
 		}
@@ -771,23 +936,52 @@
 		}
 	}
 
-	async function deleteNote() {
-		if (!state.current || state.current.permission !== 'owner') {
+	async function deleteNoteById(id) {
+		if (!id) {
+			return;
+		}
+		const note = state.notes.find(item => item.id === id) || (state.current && state.current.id === id ? state.current : null);
+		if (!note || note.permission !== 'owner') {
 			return;
 		}
 		if (!window.confirm('Diese Notiz und alle Freigaben löschen?')) {
 			return;
 		}
 		try {
-			await api('/' + state.current.id, { method: 'DELETE' });
-			state.current = null;
-			state.dirty = false;
-			state.conflict = null;
-			elements.content.innerHTML = '';
-			renderEditor();
+			await api('/' + id, { method: 'DELETE' });
+			state.notes = state.notes.filter(item => item.id !== id);
+			if (state.current && state.current.id === id) {
+				state.current = null;
+				state.dirty = false;
+				state.conflict = null;
+				elements.content.innerHTML = '';
+				renderEditor();
+			}
 			await loadNotes();
 		} catch (error) {
 			setStatus(error.message);
+		}
+	}
+
+	async function deleteNote() {
+		if (state.current) {
+			await deleteNoteById(state.current.id);
+		}
+	}
+
+	async function shareNoteById(id) {
+		if (!id) {
+			return;
+		}
+		const note = state.notes.find(item => item.id === id);
+		if (!note || note.permission !== 'owner') {
+			return;
+		}
+		if (!state.current || state.current.id !== id) {
+			await selectNote(id);
+		}
+		if (state.current && state.current.id === id) {
+			openShareDialog();
 		}
 	}
 
