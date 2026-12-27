@@ -3,15 +3,15 @@
 
 	const utils = window.NotesWebUtils;
 	const editor = window.NotesEditor;
-	const apiBase = window.OC && typeof window.OC.generateUrl === 'function'
+	const apiBase = (window.OC && typeof window.OC.generateUrl === 'function'
 		? window.OC.generateUrl('/apps/fillnotes/api/notes')
-		: '/apps/fillnotes/api/notes';
-	const settingsApiBase = window.OC && typeof window.OC.generateUrl === 'function'
+		: '/apps/fillnotes/api/notes').replace(/\/+$/, '');
+	const settingsApiBase = (window.OC && typeof window.OC.generateUrl === 'function'
 		? window.OC.generateUrl('/apps/fillnotes/api/settings')
-		: '/apps/fillnotes/api/settings';
-	const usersApiBase = window.OC && typeof window.OC.generateUrl === 'function'
+		: '/apps/fillnotes/api/settings').replace(/\/+$/, '');
+	const usersApiBase = (window.OC && typeof window.OC.generateUrl === 'function'
 		? window.OC.generateUrl('/apps/fillnotes/api/users')
-		: '/apps/fillnotes/api/users';
+		: '/apps/fillnotes/api/users').replace(/\/+$/, '');
 	const state = {
 		notes: [],
 		current: null,
@@ -38,8 +38,10 @@
 		if (requestToken) {
 			headers.requesttoken = requestToken;
 		}
-		const response = await fetch((options.base || apiBase) + path, {
-			method: options.method || 'GET',
+		const method = options.method || 'GET';
+		const requestUrl = (options.base || apiBase) + path;
+		const response = await fetch(requestUrl, {
+			method,
 			headers,
 			body: options.body ? JSON.stringify(options.body) : undefined,
 			credentials: 'same-origin',
@@ -53,10 +55,12 @@
 			data = null;
 		}
 		if (!response.ok) {
-			const detail = (data && data.error) || raw.slice(0, 300) || `HTTP ${response.status}`;
-			const requestError = new Error(`HTTP ${response.status}: ${detail}`);
+			const fallback = response.status === 404 ? 'Ressource nicht gefunden.' : `HTTP ${response.status}`;
+			const detail = (data && data.error) || fallback;
+			const requestError = new Error(`${detail} (${method} ${path})`);
 			requestError.status = response.status;
 			requestError.data = data;
+			requestError.url = requestUrl;
 			throw requestError;
 		}
 		return data;
@@ -696,14 +700,24 @@
 		}
 	}
 
+	function ensureEditorSelection() {
+		const selection = window.getSelection();
+		if (!selection.rangeCount || !elements.content.contains(selection.anchorNode)) {
+			elements.content.focus();
+			const range = document.createRange();
+			range.selectNodeContents(elements.content);
+			range.collapse(false);
+			selection.removeAllRanges();
+			selection.addRange(range);
+		}
+		return selection;
+	}
+
 	function handleEditorEnter(event) {
 		if (event.shiftKey) {
 			return;
 		}
-		const selection = window.getSelection();
-		if (!selection.rangeCount) {
-			return;
-		}
+		const selection = ensureEditorSelection();
 		if (!selection.isCollapsed) {
 			selection.deleteFromDocument();
 		}
@@ -762,7 +776,7 @@
 	}
 
 	function onEditorKeyDown(event) {
-		if (event.key === 'Enter') {
+		if (event.key === 'Enter' || event.keyCode === 13) {
 			handleEditorEnter(event);
 		}
 	}
