@@ -216,11 +216,14 @@
 
 #wn-content ul,
 #wn-content ol {
-	margin: 0 0 8px;
-	padding-left: 24px;
+	display: block !important;
+	gap: 0 !important;
+	margin: 0 0 8px !important;
+	padding-left: 24px !important;
 }
 
 #wn-content li.wn-task {
+	display: block !important;
 	list-style: none;
 	margin: 0 0 0 -20px !important;
 	padding: 0 !important;
@@ -255,6 +258,34 @@
 	padding: 2px 4px;
 	border-radius: 4px;
 	background: var(--color-background-dark);
+}
+
+#wn-content div:empty,
+#wn-content p:empty,
+#wn-content div:has(> br:only-child),
+#wn-content p:has(> br:only-child) {
+	display: none !important;
+}
+
+#wn-content h1 {
+	font-size: 1.8em;
+}
+
+#wn-content h2 {
+	font-size: 1.5em;
+}
+
+#wn-content h3 {
+	font-size: 1.3em;
+}
+
+#wn-content h4 {
+	font-size: 1.15em;
+}
+
+#wn-content h5,
+#wn-content h6 {
+	font-size: 1em;
 }
 
 .wn-status {

@@ -586,7 +586,7 @@
 		while (block.firstChild) {
 			replacement.appendChild(block.firstChild);
 		}
-		block.replaceWith(replacement);
+		block.parentNode.replaceChild(replacement, block);
 		placeCaret(replacement);
 	}
 
@@ -625,6 +625,12 @@
 		let container = range.startContainer;
 		if (container === elements.content) {
 			container = container.childNodes[range.startOffset] || container.childNodes[range.startOffset - 1] || container;
+		}
+		if (container.nodeType === 1 && container.childNodes.length) {
+			const child = container.childNodes[range.startOffset] || container.childNodes[range.startOffset - 1];
+			if (child && /^(P|DIV|H[1-6]|UL|OL)$/.test(child.tagName)) {
+				container = child;
+			}
 		}
 		if (container === elements.content && !container.childNodes.length) {
 			const paragraph = document.createElement('p');
