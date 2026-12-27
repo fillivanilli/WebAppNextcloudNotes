@@ -31,6 +31,7 @@
 		contextStart: null,
 		suppressContextClick: false,
 		lastEnterAt: 0,
+		mobileEditing: false,
 	};
 	const elements = {};
 
@@ -132,7 +133,7 @@
 							<button class="button icon-button" type="button" data-wn-format="reset" aria-label="Formatierung zurücksetzen" title="Formatierung zurücksetzen">${formatIcon('reset')}</button>
 						</div>
 						${mobileEditor
-							? '<div id="wn-mobile-checklist" class="wn-mobile-checklist" hidden></div><textarea id="wn-content" class="wn-mobile-editor" placeholder="Notiz…" aria-label="Notiz" spellcheck="true"></textarea>'
+							? '<button id="wn-mobile-toggle" class="button wn-mobile-toggle" type="button">Bearbeiten</button><div id="wn-content" class="wn-content-editor wn-mobile-rendered" contenteditable="false" aria-label="Notiz" data-placeholder="Notiz…"></div><textarea id="wn-mobile-text" class="wn-mobile-editor" placeholder="Notiz…" aria-label="Notiz" spellcheck="true" hidden></textarea>'
 							: '<div id="wn-content" class="wn-content-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Notiz…"></div>'}
 						<div id="wn-status" class="wn-status"></div>
 						<div id="wn-conflict" class="wn-conflict" hidden></div>
@@ -192,7 +193,8 @@
 		elements.shareButton = document.getElementById('wn-share');
 		elements.deleteButton = document.getElementById('wn-delete');
 		elements.content = document.getElementById('wn-content');
-		elements.mobileChecklist = document.getElementById('wn-mobile-checklist');
+		elements.mobileText = document.getElementById('wn-mobile-text');
+		elements.mobileToggle = document.getElementById('wn-mobile-toggle');
 		elements.formatButtons = Array.from(document.querySelectorAll('[data-wn-format]'));
 		elements.status = document.getElementById('wn-status');
 		elements.conflict = document.getElementById('wn-conflict');
@@ -245,8 +247,12 @@
 		elements.closeEditor.addEventListener('click', closeEditor);
 		elements.gridView.addEventListener('click', () => setView('grid'));
 		elements.listView.addEventListener('click', () => setView('list'));
-		elements.content.addEventListener('input', onInput);
-		if (!mobileEditor) {
+		if (mobileEditor) {
+			elements.mobileText.addEventListener('input', onInput);
+			elements.content.addEventListener('change', onMobileCheckboxChange);
+			elements.mobileToggle.addEventListener('click', toggleMobileEditing);
+		} else {
+			elements.content.addEventListener('input', onInput);
 			document.addEventListener('keydown', onEditorKeyDown, true);
 			document.addEventListener('keyup', onEditorKeyUp, true);
 			document.addEventListener('beforeinput', onEditorBeforeInput, true);
@@ -445,6 +451,9 @@
 		try {
 			const note = await api('/' + id);
 			state.current = note;
+			if (mobileEditor) {
+				state.mobileEditing = false;
+			}
 			state.baseRevision = note.revision;
 			state.dirty = false;
 			state.conflict = null;
@@ -470,55 +479,36 @@
 			});
 			state.notes.unshift(note);
 			await selectNote(note.id);
-			elements.content.focus();
+			if (mobileEditor) {
+				if (!state.mobileEditing) {
+					toggleMobileEditing();
+				} else {
+					elements.mobileText.focus();
+				}
+			} else {
+				elements.content.focus();
+			}
 		} catch (error) {
 			setStatus(error.message);
 		}
 	}
 
-	function renderMobileChecklist() {
-		if (!mobileEditor || !elements.mobileChecklist) {
+	function renderMobileView() {
+		if (!mobileEditor) {
 			return;
 		}
-		const container = elements.mobileChecklist;
-		container.replaceChildren();
-		const lines = elements.content.value.split('\n');
-		let count = 0;
-		lines.forEach((line, index) => {
-			const task = line.match(/^(\s*)- \[([ xX])\]\s+(.*)$/);
-			if (!task) {
-				return;
-			}
-			count += 1;
-			const label = document.createElement('label');
-			const checkbox = document.createElement('input');
-			checkbox.type = 'checkbox';
-			checkbox.checked = task[2].toLowerCase() === 'x';
-			checkbox.disabled = !state.current || !utils.canEdit(state.current.permission);
-			const text = document.createElement('span');
-			text.textContent = task[3] || 'Leerer Eintrag';
-			checkbox.addEventListener('change', () => {
-				const currentLines = elements.content.value.split('\n');
-				if (!currentLines[index]) {
-					return;
-				}
-				currentLines[index] = currentLines[index].replace(
-					/^(\s*)- \[[ xX]\]\s+/,
-					(match, indent) => indent + '- [' + (checkbox.checked ? 'x' : ' ') + '] ',
-				);
-				elements.content.value = currentLines.join('\n');
-				onInput();
-			});
-			label.append(checkbox, text);
-			container.appendChild(label);
-		});
-		container.hidden = count === 0;
+		elements.content.hidden = state.mobileEditing;
+		elements.mobileText.hidden = !state.mobileEditing;
+		elements.mobileToggle.hidden = !state.current;
+		elements.mobileToggle.textContent = state.mobileEditing ? 'Fertig' : 'Bearbeiten';
 	}
 
 	function setEditorContent(markdown) {
 		if (mobileEditor) {
-			elements.content.value = markdown || '';
-			renderMobileChecklist();
+			const value = markdown || '';
+			elements.mobileText.value = value;
+			elements.content.innerHTML = editor.markdownToHtml(value);
+			renderMobileView();
 			return;
 		}
 		elements.content.innerHTML = editor.markdownToHtml(markdown);
@@ -527,7 +517,7 @@
 
 	function getEditorContent() {
 		if (mobileEditor) {
-			return elements.content.value;
+			return state.mobileEditing ? elements.mobileText.value : editor.domToMarkdown(elements.content);
 		}
 		return editor.domToMarkdown
 			? editor.domToMarkdown(elements.content)
@@ -536,11 +526,46 @@
 
 	function clearEditorContent() {
 		if (mobileEditor) {
-			elements.content.value = '';
-			renderMobileChecklist();
+			elements.mobileText.value = '';
+			elements.content.innerHTML = '';
+			renderMobileView();
 		} else {
 			elements.content.innerHTML = '';
 		}
+	}
+
+	function toggleMobileEditing() {
+		if (!state.current) {
+			return;
+		}
+		if (state.mobileEditing) {
+			const markdown = elements.mobileText.value;
+			state.mobileEditing = false;
+			state.current.content = markdown;
+			setEditorContent(markdown);
+			renderEditorHeader();
+		} else {
+			const markdown = getEditorContent();
+			state.mobileEditing = true;
+			elements.mobileText.value = markdown;
+			renderMobileView();
+			elements.mobileText.focus();
+		}
+	}
+
+	function onMobileCheckboxChange(event) {
+		const checkbox = event.target.closest('input.wn-checkbox');
+		if (!checkbox) {
+			return;
+		}
+		if (!state.current || !utils.canEdit(state.current.permission)) {
+			checkbox.checked = !checkbox.checked;
+			syncCheckbox(checkbox);
+			return;
+		}
+		syncCheckbox(checkbox);
+		elements.mobileText.value = editor.domToMarkdown(elements.content);
+		onInput();
 	}
 
 	function onInput() {
@@ -548,7 +573,6 @@
 			return;
 		}
 		state.current.content = getEditorContent();
-		renderMobileChecklist();
 		state.dirty = true;
 		setStatus('Änderungen werden gespeichert …');
 		setSaveState('…');
@@ -935,8 +959,8 @@
 	}
 
 	function mobileLineBounds() {
-		const value = elements.content.value;
-		const cursor = elements.content.selectionStart;
+		const value = elements.mobileText.value;
+		const cursor = elements.mobileText.selectionStart;
 		const start = cursor > 0 ? value.lastIndexOf('\n', cursor - 1) + 1 : 0;
 		let end = value.indexOf('\n', cursor);
 		if (end === -1) {
@@ -947,30 +971,30 @@
 
 	function replaceMobileLine(replacement) {
 		const bounds = mobileLineBounds();
-		const start = elements.content.selectionStart;
-		const end = elements.content.selectionEnd;
+		const start = elements.mobileText.selectionStart;
+		const end = elements.mobileText.selectionEnd;
 		const delta = replacement.length - (bounds.end - bounds.start);
-		elements.content.value = elements.content.value.slice(0, bounds.start) + replacement + elements.content.value.slice(bounds.end);
-		elements.content.focus();
-		elements.content.setSelectionRange(start + delta, end + delta);
+		elements.mobileText.value = elements.mobileText.value.slice(0, bounds.start) + replacement + elements.mobileText.value.slice(bounds.end);
+		elements.mobileText.focus();
+		elements.mobileText.setSelectionRange(start + delta, end + delta);
 		onInput();
 	}
 
 	function applyMobileFormat(format) {
-		elements.content.focus();
+		elements.mobileText.focus();
 		const markers = {
 			bold: ['**', '**'],
 			italic: ['*', '*'],
 			underline: ['<u>', '</u>'],
 		};
 		if (markers[format]) {
-			const start = elements.content.selectionStart;
-			const end = elements.content.selectionEnd;
-			const value = elements.content.value;
+			const start = elements.mobileText.selectionStart;
+			const end = elements.mobileText.selectionEnd;
+			const value = elements.mobileText.value;
 			const selected = value.slice(start, end);
 			const [before, after] = markers[format];
-			elements.content.value = value.slice(0, start) + before + selected + after + value.slice(end);
-			elements.content.setSelectionRange(start + before.length, start + before.length + selected.length);
+			elements.mobileText.value = value.slice(0, start) + before + selected + after + value.slice(end);
+			elements.mobileText.setSelectionRange(start + before.length, start + before.length + selected.length);
 			onInput();
 			return;
 		}
@@ -1008,6 +1032,9 @@
 			return;
 		}
 		if (mobileEditor) {
+			if (!state.mobileEditing) {
+				toggleMobileEditing();
+			}
 			applyMobileFormat(format);
 			return;
 		}
@@ -1133,6 +1160,9 @@
 			return;
 		}
 		state.current = null;
+		if (mobileEditor) {
+			state.mobileEditing = false;
+		}
 		state.dirty = false;
 		state.conflict = null;
 		clearEditorContent();
@@ -1144,6 +1174,9 @@
 	}
 
 	function renderEditor() {
+		if (mobileEditor) {
+			elements.mobileToggle.hidden = !state.current;
+		}
 		const openInGrid = state.view === 'grid' && state.current;
 		elements.editor.classList.toggle('wn-editor-open', openInGrid);
 		if (!state.current) {
@@ -1167,7 +1200,12 @@
 		elements.deleteButton.hidden = state.current.permission !== 'owner';
 		const editable = utils.canEdit(state.current.permission);
 		if (mobileEditor) {
-			elements.content.readOnly = !editable;
+			elements.mobileText.readOnly = !editable;
+			elements.content.contentEditable = 'false';
+			elements.content.querySelectorAll('input.wn-checkbox').forEach(input => {
+				input.disabled = !editable;
+			});
+			renderMobileView();
 		} else {
 			elements.content.contentEditable = editable ? 'true' : 'false';
 		}
@@ -1175,7 +1213,6 @@
 		for (const button of elements.formatButtons) {
 			button.disabled = !editable;
 		}
-		renderMobileChecklist();
 	}
 
 	async function deleteNoteById(id) {
@@ -1194,6 +1231,9 @@
 			state.notes = state.notes.filter(item => item.id !== id);
 			if (state.current && state.current.id === id) {
 				state.current = null;
+				if (mobileEditor) {
+					state.mobileEditing = false;
+				}
 				state.dirty = false;
 				state.conflict = null;
 				clearEditorContent();
