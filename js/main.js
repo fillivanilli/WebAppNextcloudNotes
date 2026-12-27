@@ -31,6 +31,9 @@
 		contextStart: null,
 		suppressContextClick: false,
 		lastEnterAt: 0,
+		mobileBlocks: [],
+		mobileBlockSequence: 0,
+		mobileActiveBlockId: null,
 	};
 	const elements = {};
 
@@ -132,7 +135,7 @@
 							<button class="button icon-button" type="button" data-wn-format="reset" aria-label="Formatierung zurücksetzen" title="Formatierung zurücksetzen">${formatIcon('reset')}</button>
 						</div>
 						${mobileEditor
-							? '<textarea id="wn-content" class="wn-mobile-editor" placeholder="Notiz…" aria-label="Notiz" spellcheck="true"></textarea>'
+							? '<div id="wn-content" class="wn-mobile-blocks" aria-label="Notiz"></div>'
 							: '<div id="wn-content" class="wn-content-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Notiz…"></div>'}
 						<div id="wn-status" class="wn-status"></div>
 						<div id="wn-conflict" class="wn-conflict" hidden></div>
@@ -251,8 +254,12 @@
 		elements.closeEditor.addEventListener('click', closeEditor);
 		elements.gridView.addEventListener('click', () => setView('grid'));
 		elements.listView.addEventListener('click', () => setView('list'));
-		elements.content.addEventListener('input', onInput);
-		if (!mobileEditor) {
+		if (mobileEditor) {
+			elements.content.addEventListener('input', onMobileBlockInput);
+			elements.content.addEventListener('change', onMobileBlockChange);
+			elements.content.addEventListener('focusin', onMobileBlockFocus);
+		} else {
+			elements.content.addEventListener('input', onInput);
 			document.addEventListener('keydown', onEditorKeyDown, true);
 			document.addEventListener('keyup', onEditorKeyUp, true);
 			document.addEventListener('beforeinput', onEditorBeforeInput, true);
@@ -476,15 +483,152 @@
 			});
 			state.notes.unshift(note);
 			await selectNote(note.id);
-			elements.content.focus();
+			if (mobileEditor) {
+				const firstBlock = state.mobileBlocks[0];
+				if (firstBlock) {
+					focusMobileBlock(firstBlock.id, 'start');
+				}
+			} else {
+				elements.content.focus();
+			}
 		} catch (error) {
 			setStatus(error.message);
 		}
 	}
 
+	function nextMobileBlockId() {
+		state.mobileBlockSequence += 1;
+		return String(state.mobileBlockSequence);
+	}
+
+	function autoSizeMobileInput(field) {
+		field.style.height = 'auto';
+		field.style.height = Math.max(field.scrollHeight, 24) + 'px';
+	}
+
+	function focusMobileBlock(id, position = 'end') {
+		const field = elements.content.querySelector('.wn-mobile-input[data-block-id="' + id + '"]');
+		if (!field) {
+			return;
+		}
+		field.focus();
+		const offset = position === 'start' ? 0 : field.value.length;
+		field.setSelectionRange(offset, offset);
+		autoSizeMobileInput(field);
+	}
+
+	function renderMobileBlocks(focusId = null, focusPosition = 'end') {
+		const editable = state.current && utils.canEdit(state.current.permission);
+		elements.content.replaceChildren();
+		state.mobileBlocks.forEach((block, index) => {
+			if (block.type === 'task') {
+				const row = document.createElement('div');
+				row.className = 'wn-mobile-task-row' + (block.checked ? ' wn-checked' : '');
+				const checkbox = document.createElement('input');
+				checkbox.type = 'checkbox';
+				checkbox.className = 'wn-checkbox';
+				checkbox.checked = block.checked;
+				checkbox.dataset.blockId = block.id;
+				checkbox.disabled = !editable;
+				const field = document.createElement('textarea');
+				field.className = 'wn-mobile-input wn-mobile-task-input';
+				field.dataset.blockId = block.id;
+				field.rows = 1;
+				field.value = block.text;
+				field.placeholder = index === 0 ? 'Notiz…' : '';
+				field.disabled = !editable;
+				row.append(checkbox, field);
+				elements.content.appendChild(row);
+				autoSizeMobileInput(field);
+			} else {
+				const field = document.createElement('textarea');
+				field.className = 'wn-mobile-input wn-mobile-text-input';
+				field.dataset.blockId = block.id;
+				field.rows = 1;
+				field.value = block.text;
+				field.placeholder = index === 0 ? 'Notiz…' : '';
+				field.disabled = !editable;
+				elements.content.appendChild(field);
+				autoSizeMobileInput(field);
+			}
+		});
+		if (focusId) {
+			focusMobileBlock(focusId, focusPosition);
+		}
+	}
+
+	function onMobileBlockFocus(event) {
+		if (event.target.dataset.blockId) {
+			state.mobileActiveBlockId = event.target.dataset.blockId;
+		}
+	}
+
+	function onMobileBlockChange(event) {
+		const checkbox = event.target.closest('input.wn-checkbox');
+		if (!checkbox) {
+			return;
+		}
+		const block = state.mobileBlocks.find(item => item.id === checkbox.dataset.blockId);
+		if (!block) {
+			return;
+		}
+		if (!state.current || !utils.canEdit(state.current.permission)) {
+			checkbox.checked = !checkbox.checked;
+			return;
+		}
+		block.checked = checkbox.checked;
+		const row = checkbox.closest('.wn-mobile-task-row');
+		if (row) {
+			row.classList.toggle('wn-checked', block.checked);
+		}
+		onInput();
+	}
+
+	function onMobileBlockInput(event) {
+		const field = event.target.closest('.wn-mobile-input');
+		if (!field) {
+			return;
+		}
+		const index = state.mobileBlocks.findIndex(item => item.id === field.dataset.blockId);
+		if (index < 0) {
+			return;
+		}
+		const block = state.mobileBlocks[index];
+		const value = field.value;
+		if (!value.includes('\n')) {
+			block.text = value;
+			autoSizeMobileInput(field);
+			onInput();
+			return;
+		}
+		const parts = value.split('\n');
+		if (block.type === 'task' && !parts[0] && parts.length === 2 && !parts[1]) {
+			state.mobileBlocks[index] = { type: 'text', text: '', id: block.id };
+			renderMobileBlocks(block.id, 'start');
+			onInput();
+			return;
+		}
+		block.text = parts[0];
+		const newBlocks = parts.slice(1).map(text => ({
+			type: block.type,
+			text,
+			indent: block.indent,
+			checked: false,
+			id: nextMobileBlockId(),
+		}));
+		state.mobileBlocks.splice(index + 1, 0, ...newBlocks);
+		const focusBlock = newBlocks[newBlocks.length - 1] || block;
+		renderMobileBlocks(focusBlock.id, 'end');
+		onInput();
+	}
+
 	function setEditorContent(markdown) {
 		if (mobileEditor) {
-			elements.content.value = markdown || '';
+			state.mobileBlocks = editor.parseMobileBlocks(markdown).map(block => ({
+				...block,
+				id: nextMobileBlockId(),
+			}));
+			renderMobileBlocks();
 			return;
 		}
 		elements.content.innerHTML = editor.markdownToHtml(markdown);
@@ -493,7 +637,7 @@
 
 	function getEditorContent() {
 		if (mobileEditor) {
-			return elements.content.value;
+			return editor.serializeMobileBlocks(state.mobileBlocks);
 		}
 		return editor.domToMarkdown
 			? editor.domToMarkdown(elements.content)
@@ -502,7 +646,8 @@
 
 	function clearEditorContent() {
 		if (mobileEditor) {
-			elements.content.value = '';
+			state.mobileBlocks = [{ type: 'text', text: '', id: nextMobileBlockId() }];
+			renderMobileBlocks();
 		} else {
 			elements.content.innerHTML = '';
 		}
@@ -898,73 +1043,86 @@
 		}
 	}
 
-	function mobileLineBounds() {
-		const value = elements.content.value;
-		const cursor = elements.content.selectionStart;
-		const start = cursor > 0 ? value.lastIndexOf('\n', cursor - 1) + 1 : 0;
-		let end = value.indexOf('\n', cursor);
-		if (end === -1) {
-			end = value.length;
-		}
-		return { start, end, line: value.slice(start, end) };
-	}
-
-	function replaceMobileLine(replacement) {
-		const bounds = mobileLineBounds();
-		const start = elements.content.selectionStart;
-		const end = elements.content.selectionEnd;
-		const delta = replacement.length - (bounds.end - bounds.start);
-		elements.content.value = elements.content.value.slice(0, bounds.start) + replacement + elements.content.value.slice(bounds.end);
-		elements.content.focus();
-		elements.content.setSelectionRange(start + delta, end + delta);
-		onInput();
+	function activeMobileBlock() {
+		const active = document.activeElement;
+		const id = active && active.dataset && active.dataset.blockId
+			? active.dataset.blockId
+			: state.mobileActiveBlockId;
+		const index = state.mobileBlocks.findIndex(block => block.id === id);
+		return {
+			block: index >= 0 ? state.mobileBlocks[index] : null,
+			index,
+			field: active && active.classList.contains('wn-mobile-input')
+				? active
+				: elements.content.querySelector('.wn-mobile-input[data-block-id="' + id + '"]'),
+		};
 	}
 
 	function applyMobileFormat(format) {
-		elements.content.focus();
+		const active = activeMobileBlock();
+		const block = active.block;
+		if (!block) {
+			return;
+		}
 		const markers = {
 			bold: ['**', '**'],
 			italic: ['*', '*'],
 			underline: ['<u>', '</u>'],
 		};
 		if (markers[format]) {
-			const start = elements.content.selectionStart;
-			const end = elements.content.selectionEnd;
-			const value = elements.content.value;
-			const selected = value.slice(start, end);
+			const field = active.field;
+			if (!field) {
+				return;
+			}
+			const start = field.selectionStart;
+			const end = field.selectionEnd;
+			const selected = field.value.slice(start, end);
 			const [before, after] = markers[format];
-			elements.content.value = value.slice(0, start) + before + selected + after + value.slice(end);
-			elements.content.setSelectionRange(start + before.length, start + before.length + selected.length);
+			field.value = field.value.slice(0, start) + before + selected + after + field.value.slice(end);
+			block.text = field.value;
+			field.setSelectionRange(start + before.length, start + before.length + selected.length);
+			autoSizeMobileInput(field);
 			onInput();
 			return;
 		}
-		const bounds = mobileLineBounds();
 		if (format === 'larger' || format === 'smaller') {
-			const match = bounds.line.match(/^(#{1,6})\s+/);
+			if (block.type !== 'text') {
+				return;
+			}
+			const match = block.text.match(/^(#{1,6})\s+/);
 			const current = match ? match[1].length : 0;
 			const next = editor.nextHeadingLevel(current, format === 'larger' ? -1 : 1);
-			replaceMobileLine('#'.repeat(next) + ' ' + bounds.line.replace(/^(#{1,6})\s+/, ''));
+			block.text = '#'.repeat(next) + ' ' + block.text.replace(/^(#{1,6})\s+/, '');
+			renderMobileBlocks(block.id, 'end');
+			onInput();
 			return;
 		}
 		if (format === 'checklist') {
-			const task = bounds.line.match(/^(\s*)- \[([ xX])\]\s+(.*)$/);
-			const bullet = bounds.line.match(/^(\s*)- (.*)$/);
-			if (task) {
-				const checked = task[2].toLowerCase() === 'x';
-				replaceMobileLine(task[1] + '- [' + (checked ? ' ' : 'x') + '] ' + task[3]);
-			} else if (bullet) {
-				replaceMobileLine(bullet[1] + '- [ ] ' + bullet[2]);
+			if (block.type === 'task') {
+				block.checked = !block.checked;
 			} else {
-				replaceMobileLine('- [ ] ' + bounds.line);
+				const bullet = block.text.match(/^(\s*)- (.*)$/);
+				state.mobileBlocks[active.index] = {
+					type: 'task',
+					indent: bullet ? bullet[1] : '',
+					checked: false,
+					text: bullet ? bullet[2] : block.text,
+					id: block.id,
+				};
 			}
+			renderMobileBlocks(block.id, 'end');
+			onInput();
 			return;
 		}
 		if (format === 'reset') {
-			const cleaned = bounds.line
+			const source = block.text;
+			const cleaned = source
 				.replace(/^(#{1,6})\s+/, '')
-				.replace(/^(\s*)- \[[ xX]\]\s+/, '$1- ')
+				.replace(/^(\s*)- \[([ xX])\]\s+/, '$1- ')
 				.replace(/\*\*|__|<\/?u>|`/g, '');
-			replaceMobileLine(cleaned);
+			state.mobileBlocks[active.index] = { type: 'text', text: cleaned, id: block.id };
+			renderMobileBlocks(block.id, 'end');
+			onInput();
 		}
 	}
 
@@ -1118,6 +1276,9 @@
 		}
 		elements.empty.hidden = true;
 		elements.note.hidden = false;
+		if (mobileEditor) {
+			renderMobileBlocks();
+		}
 		renderEditorHeader();
 	}
 
@@ -1132,7 +1293,9 @@
 		elements.deleteButton.hidden = state.current.permission !== 'owner';
 		const editable = utils.canEdit(state.current.permission);
 		if (mobileEditor) {
-			elements.content.readOnly = !editable;
+			elements.content.querySelectorAll('.wn-mobile-input, input.wn-checkbox').forEach(field => {
+				field.disabled = !editable;
+			});
 		} else {
 			elements.content.contentEditable = editable ? 'true' : 'false';
 		}

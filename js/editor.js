@@ -334,6 +334,30 @@
 		return node ? containerToBlocks(node).join('\n\n').trim() : '';
 	}
 
+	function parseMobileBlocks(markdown) {
+		return String(markdown || '').split('\n').map(line => {
+			const task = line.match(/^(\s*)- \[([ xX])\]\s+(.*)$/);
+			if (!task) {
+				return { type: 'text', text: line };
+			}
+			return {
+				type: 'task',
+				indent: task[1],
+				checked: task[2].toLowerCase() === 'x',
+				text: task[3],
+			};
+		});
+	}
+
+	function serializeMobileBlocks(blocks) {
+		return blocks.map(block => {
+			if (block.type === 'task') {
+				return (block.indent || '') + '- [' + (block.checked ? 'x' : ' ') + '] ' + (block.text || '');
+			}
+			return block.text || '';
+		}).join('\n');
+	}
+
 	function nextHeadingLevel(currentLevel, direction) {
 		const current = Number.isInteger(currentLevel) && currentLevel >= 1 && currentLevel <= 6 ? currentLevel : 0;
 		if (!current) {
@@ -342,5 +366,5 @@
 		return Math.max(1, Math.min(6, current + direction));
 	}
 
-	return { markdownToHtml, htmlToMarkdown, domToMarkdown, nextHeadingLevel };
+	return { markdownToHtml, htmlToMarkdown, domToMarkdown, nextHeadingLevel, parseMobileBlocks, serializeMobileBlocks };
 });

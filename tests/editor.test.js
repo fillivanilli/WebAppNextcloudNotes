@@ -58,4 +58,11 @@ assert.equal(editor.nextHeadingLevel(2, 1), 3);
 assert.equal(editor.nextHeadingLevel(1, -1), 1);
 assert.equal(editor.nextHeadingLevel(6, 1), 6);
 
+const mobileBlocks = editor.parseMobileBlocks(markdown);
+assert.equal(mobileBlocks.filter(block => block.type === 'task').length, 2);
+assert.equal(editor.serializeMobileBlocks(mobileBlocks), markdown);
+assert.equal(editor.serializeMobileBlocks(editor.parseMobileBlocks('')), '');
+mobileBlocks.find(block => block.type === 'task').checked = true;
+assert.match(editor.serializeMobileBlocks(mobileBlocks), /- \[x\] offen/);
+
 console.log('Editor tests passed.');

@@ -209,14 +209,54 @@
 	border-color: var(--color-primary);
 }
 
-#wn-content.wn-mobile-editor {
-	display: block;
-	resize: vertical;
-	white-space: pre-wrap;
+.wn-mobile-blocks {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
 }
 
-#wn-content.wn-mobile-editor::placeholder {
+.wn-mobile-input {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	padding: 4px 0;
+	border: 0;
+	outline: none;
+	background: transparent;
+	color: var(--color-main-text);
+	font: inherit;
+	line-height: 1.5;
+	resize: none;
+	overflow: hidden;
+}
+
+.wn-mobile-input::placeholder {
 	color: var(--color-text-maxcontrast);
+}
+
+.wn-mobile-task-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	width: 100%;
+}
+
+#wn-content .wn-mobile-task-row .wn-checkbox {
+	flex: 0 0 24px;
+	width: 24px !important;
+	height: 24px !important;
+	min-width: 24px !important;
+	min-height: 24px !important;
+	margin: 2px 0 0;
+}
+
+.wn-mobile-task-input {
+	flex: 1;
+}
+
+.wn-mobile-task-row.wn-checked .wn-mobile-task-input {
+	color: var(--color-text-maxcontrast);
+	text-decoration: line-through;
 }
 
 #wn-content:empty::before {
@@ -630,9 +670,5 @@
 		top: 0;
 		z-index: 2;
 		background: var(--color-main-background);
-	}
-
-	.wn-editor #wn-content.wn-mobile-editor {
-		resize: none;
 	}
 }
