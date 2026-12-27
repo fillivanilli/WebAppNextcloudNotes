@@ -604,3 +604,35 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+@media (pointer: coarse), (max-width: 800px) {
+	.wn-editor.wn-editor-open,
+	.wn-layout:not(.wn-grid-mode) .wn-editor {
+		overflow-y: hidden;
+	}
+
+	.wn-editor #wn-note {
+		overflow: hidden;
+	}
+
+	.wn-editor #wn-content {
+		min-height: 0;
+	}
+
+	.wn-editor-header,
+	.wn-editor-toolbar,
+	.wn-status {
+		flex-shrink: 0;
+	}
+
+	.wn-editor-toolbar {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		background: var(--color-main-background);
+	}
+
+	.wn-editor #wn-content.wn-mobile-editor {
+		resize: none;
+	}
+}
