@@ -34,6 +34,7 @@
 		mobileBlocks: [],
 		mobileBlockSequence: 0,
 		mobileActiveBlockId: null,
+		lastMobileBackspaceAt: 0,
 	};
 	const elements = {};
 
@@ -286,6 +287,8 @@
 			elements.content.addEventListener('input', onMobileBlockInput);
 			elements.content.addEventListener('change', onMobileBlockChange);
 			elements.content.addEventListener('focusin', onMobileBlockFocus);
+			elements.content.addEventListener('keydown', onMobileBlockKeyDown);
+			elements.content.addEventListener('beforeinput', onMobileBlockBeforeInput);
 		} else {
 			elements.content.addEventListener('input', onInput);
 			document.addEventListener('keydown', onEditorKeyDown, true);
@@ -541,7 +544,9 @@
 			return;
 		}
 		field.focus();
-		const offset = position === 'start' ? 0 : field.value.length;
+		const offset = typeof position === 'number'
+			? position
+			: position === 'start' ? 0 : field.value.length;
 		field.setSelectionRange(offset, offset);
 		autoSizeMobileInput(field);
 	}
@@ -589,6 +594,56 @@
 	function onMobileBlockFocus(event) {
 		if (event.target.dataset.blockId) {
 			state.mobileActiveBlockId = event.target.dataset.blockId;
+		}
+	}
+
+	function mergeMobileBlock(index) {
+		const current = state.mobileBlocks[index];
+		const previous = state.mobileBlocks[index - 1];
+		if (!current.text) {
+			state.mobileBlocks.splice(index, 1);
+			renderMobileBlocks(previous.id, 'end');
+			onInput();
+			return;
+		}
+		if (current.type !== previous.type) {
+			focusMobileBlock(previous.id, 'end');
+			return;
+		}
+		const offset = previous.text.length;
+		previous.text += current.text;
+		state.mobileBlocks.splice(index, 1);
+		renderMobileBlocks(previous.id, offset);
+		onInput();
+	}
+
+	function handleMobileBackspace(event) {
+		const field = event.target.closest('.wn-mobile-input');
+		if (!field || field.selectionStart !== 0 || field.selectionEnd !== 0) {
+			return;
+		}
+		const index = state.mobileBlocks.findIndex(block => block.id === field.dataset.blockId);
+		if (index <= 0) {
+			return;
+		}
+		event.preventDefault();
+		const now = Date.now();
+		if (now - state.lastMobileBackspaceAt < 300) {
+			return;
+		}
+		state.lastMobileBackspaceAt = now;
+		mergeMobileBlock(index);
+	}
+
+	function onMobileBlockKeyDown(event) {
+		if (event.key === 'Backspace' || event.keyCode === 8) {
+			handleMobileBackspace(event);
+		}
+	}
+
+	function onMobileBlockBeforeInput(event) {
+		if (event.inputType === 'deleteContentBackward') {
+			handleMobileBackspace(event);
 		}
 	}
 
