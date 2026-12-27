@@ -1,0 +1,53 @@
+const assert = require('node:assert/strict');
+const editor = require('../js/editor.js');
+
+const markdown = '# Titel\n\nText **fett** *kursiv* <u>unterstrichen</u>\n\n- [ ] offen\n- [x] erledigt\n- normal';
+const html = editor.markdownToHtml(markdown);
+assert.match(html, /<h1>Titel<\/h1>/);
+assert.match(html, /<strong>fett<\/strong>/);
+assert.match(html, /<em>kursiv<\/em>/);
+assert.match(html, /<u>unterstrichen<\/u>/);
+assert.match(html, /type="checkbox"/);
+assert.equal(editor.htmlToMarkdown(html), markdown);
+
+assert.equal(
+	editor.htmlToMarkdown('<div>Erste</div><div>Zweite <b>fett</b></div>'),
+	'Erste\nZweite **fett**',
+);
+assert.equal(
+	editor.htmlToMarkdown('<ul><li><input type="checkbox" checked="checked"> erledigt</li></ul>'),
+	'- [x] erledigt',
+);
+assert.equal(editor.htmlToMarkdown('<p><br></p>'), '');
+assert.equal(
+	editor.markdownToHtml('<script>alert(1)</script>'),
+	'<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>',
+);
+
+for (const example of [
+	'Erste Zeile\nZweite Zeile',
+	'Erster Absatz\n\nZweiter Absatz',
+	'## Untertitel\n\n- eins\n- zwei',
+]) {
+	assert.equal(editor.htmlToMarkdown(editor.markdownToHtml(example)), example);
+}
+
+const checkbox = {
+	nodeType: 1,
+	tagName: 'INPUT',
+	attributes: [{ name: 'type', value: 'checkbox' }],
+	childNodes: [],
+	type: 'checkbox',
+	checked: true,
+};
+const listItem = {
+	nodeType: 1,
+	tagName: 'LI',
+	attributes: [],
+	childNodes: [checkbox, { nodeType: 3, textContent: ' erledigt' }],
+};
+const list = { nodeType: 1, tagName: 'UL', attributes: [], childNodes: [listItem] };
+const editorRoot = { nodeType: 1, tagName: 'DIV', attributes: [], childNodes: [list] };
+assert.equal(editor.domToMarkdown(editorRoot), '- [x] erledigt');
+
+console.log('Editor tests passed.');

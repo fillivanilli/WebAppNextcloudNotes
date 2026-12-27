@@ -17,5 +17,7 @@ jobs:
         with:
           node-version: 22
       - run: node --check js/utils.js
+      - run: node --check js/editor.js
       - run: node --check js/main.js
       - run: node tests/utils.test.js
+      - run: node tests/editor.test.js

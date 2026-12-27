@@ -161,13 +161,57 @@
 	width: 100%;
 	min-height: 320px;
 	padding: 16px;
+	overflow-y: auto;
 	border: 1px solid var(--color-border);
 	border-radius: 8px;
 	background: var(--color-main-background);
 	color: var(--color-main-text);
 	font: inherit;
 	line-height: 1.5;
-	resize: none;
+	outline: none;
+	overflow-wrap: anywhere;
+}
+
+#wn-content:focus {
+	border-color: var(--color-primary);
+}
+
+#wn-content:empty::before {
+	content: attr(data-placeholder);
+	color: var(--color-text-maxcontrast);
+	pointer-events: none;
+}
+
+#wn-content h1,
+#wn-content h2,
+#wn-content h3,
+#wn-content h4,
+#wn-content h5,
+#wn-content h6,
+#wn-content p {
+	margin: 0 0 8px;
+}
+
+#wn-content ul,
+#wn-content ol {
+	margin: 0 0 8px;
+	padding-left: 24px;
+}
+
+#wn-content li.wn-task {
+	list-style: none;
+	margin-left: -20px;
+}
+
+#wn-content .wn-checkbox {
+	margin-right: 8px;
+	vertical-align: middle;
+}
+
+#wn-content code {
+	padding: 2px 4px;
+	border-radius: 4px;
+	background: var(--color-background-dark);
 }
 
 .wn-status {

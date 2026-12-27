@@ -2,6 +2,7 @@
 	'use strict';
 
 	const utils = window.NotesWebUtils;
+	const editor = window.NotesEditor;
 	const apiBase = window.OC && typeof window.OC.generateUrl === 'function'
 		? window.OC.generateUrl('/apps/fillnotes/api/notes')
 		: '/apps/fillnotes/api/notes';
@@ -92,7 +93,7 @@
 								<button id="wn-close-editor" class="button wn-close-editor" type="button">zur Übersicht</button>
 							</div>
 						</header>
-						<div class="wn-editor-toolbar" role="toolbar" aria-label="Markdown formatieren">
+						<div class="wn-editor-toolbar" role="toolbar" aria-label="Text formatieren">
 							<button class="button" type="button" data-wn-format="larger" title="Größer: Überschrift eine Ebene höher">Größer</button>
 							<button class="button" type="button" data-wn-format="smaller" title="Kleiner: Überschrift eine Ebene tiefer">Kleiner</button>
 							<button class="button" type="button" data-wn-format="bold" title="Fett">Fett</button>
@@ -100,7 +101,7 @@
 							<button class="button" type="button" data-wn-format="underline" title="Unterstrichen">Unterstrichen</button>
 							<button class="button" type="button" data-wn-format="checklist" title="Checkliste einfügen oder Haken umschalten">Checkliste</button>
 						</div>
-						<textarea id="wn-content" placeholder="Notiz…"></textarea>
+						<div id="wn-content" class="wn-content-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Notiz…"></div>
 						<div id="wn-status" class="wn-status"></div>
 						<div id="wn-conflict" class="wn-conflict" hidden></div>
 					</div>
@@ -189,6 +190,8 @@
 		elements.listView.addEventListener('click', () => setView('list'));
 		elements.content.addEventListener('input', onInput);
 		elements.content.addEventListener('keydown', onEditorKeyDown);
+		elements.content.addEventListener('click', onEditorClick);
+		elements.content.addEventListener('paste', onEditorPaste);
 		for (const button of elements.formatButtons) {
 			button.addEventListener('mousedown', event => event.preventDefault());
 			button.addEventListener('click', () => applyFormat(button.dataset.wnFormat));
@@ -312,7 +315,7 @@
 			state.baseRevision = note.revision;
 			state.dirty = false;
 			state.conflict = null;
-			elements.content.value = note.content;
+			setEditorContent(note.content);
 			elements.conflict.hidden = true;
 			setStatus('');
 			setSaveState('');
@@ -340,11 +343,21 @@
 		}
 	}
 
+	function setEditorContent(markdown) {
+		elements.content.innerHTML = editor.markdownToHtml(markdown);
+	}
+
+	function getEditorContent() {
+		return editor.domToMarkdown
+			? editor.domToMarkdown(elements.content)
+			: editor.htmlToMarkdown(elements.content.innerHTML);
+	}
+
 	function onInput() {
 		if (!state.current) {
 			return;
 		}
-		state.current.content = elements.content.value;
+		state.current.content = getEditorContent();
 		state.dirty = true;
 		setStatus('Änderungen werden gespeichert …');
 		setSaveState('…');
@@ -352,22 +365,164 @@
 		state.saveTimer = window.setTimeout(saveNote, 600);
 	}
 
+	function closestElement(node, tagName) {
+		let element = node && (node.nodeType === 1 ? node : node.parentElement);
+		while (element && element !== elements.content) {
+			if (element.tagName === tagName) {
+				return element;
+			}
+			element = element.parentElement;
+		}
+		return null;
+	}
+
+	function closestBlock(node) {
+		let element = node && (node.nodeType === 1 ? node : node.parentElement);
+		while (element && element !== elements.content) {
+			if (/^(H[1-6]|P|DIV)$/.test(element.tagName)) {
+				return element;
+			}
+			element = element.parentElement;
+		}
+		return null;
+	}
+
+	function placeCaret(element) {
+		const range = document.createRange();
+		range.selectNodeContents(element);
+		range.collapse(false);
+		const selection = window.getSelection();
+		selection.removeAllRanges();
+		selection.addRange(range);
+		elements.content.focus();
+	}
+
+	function createCheckbox() {
+		const checkbox = document.createElement('input');
+		checkbox.type = 'checkbox';
+		checkbox.className = 'wn-checkbox';
+		checkbox.setAttribute('contenteditable', 'false');
+		return checkbox;
+	}
+
+	function directCheckbox(item) {
+		return Array.from(item.children).find(child => child.matches('input.wn-checkbox')) || null;
+	}
+
+	function addTask(item) {
+		item.classList.add('wn-task');
+		if (!directCheckbox(item)) {
+			const checkbox = createCheckbox();
+			item.insertBefore(checkbox, item.firstChild);
+			item.insertBefore(document.createTextNode(' '), checkbox.nextSibling);
+		}
+	}
+
+	function removeTask(item) {
+		item.classList.remove('wn-task');
+		const checkbox = directCheckbox(item);
+		if (checkbox) {
+			checkbox.remove();
+		}
+	}
+
+	function toggleChecklist() {
+		const selection = window.getSelection();
+		if (!selection.rangeCount) {
+			return;
+		}
+		const item = closestElement(selection.anchorNode, 'LI');
+		if (item && item.parentElement && item.parentElement.tagName === 'UL') {
+			if (item.classList.contains('wn-task')) {
+				removeTask(item);
+			} else {
+				addTask(item);
+			}
+			return;
+		}
+		document.execCommand('insertUnorderedList');
+		const updated = window.getSelection();
+		const range = updated.rangeCount ? updated.getRangeAt(0) : null;
+		const newItem = updated.rangeCount
+			? closestElement(updated.anchorNode, 'LI') || closestElement(range.commonAncestorContainer, 'LI')
+			: null;
+		if (newItem) {
+			addTask(newItem);
+		}
+	}
+
+	function adjustHeading(direction) {
+		const selection = window.getSelection();
+		if (!selection.rangeCount) {
+			return;
+		}
+		const block = closestBlock(selection.anchorNode);
+		let level = 1;
+		if (block && /^H[1-6]$/.test(block.tagName)) {
+			level = Number(block.tagName[1]);
+		}
+		const nextLevel = Math.max(1, Math.min(6, level + direction));
+		document.execCommand('formatBlock', false, '<h' + nextLevel + '>');
+	}
+
 	function onEditorKeyDown(event) {
 		if (event.key !== 'Enter' || event.shiftKey) {
 			return;
 		}
-		const start = elements.content.selectionStart;
-		const end = elements.content.selectionEnd;
-		if (start !== end) {
+		const selection = window.getSelection();
+		if (!selection.rangeCount || !selection.isCollapsed) {
 			return;
 		}
-		const lineStart = start === 0 ? 0 : elements.content.value.lastIndexOf('\n', start - 1) + 1;
-		const prefix = utils.checklistPrefix(elements.content.value.slice(lineStart, start));
-		if (prefix === null) {
+		const item = closestElement(selection.anchorNode, 'LI');
+		if (!item || !item.classList.contains('wn-task')) {
 			return;
 		}
 		event.preventDefault();
-		elements.content.setRangeText('\n' + prefix, start, end, 'end');
+		if (!item.textContent.trim()) {
+			const list = item.parentElement;
+			const paragraph = document.createElement('p');
+			paragraph.appendChild(document.createElement('br'));
+			if (list && list.tagName === 'UL') {
+				list.after(paragraph);
+			} else {
+				item.after(paragraph);
+			}
+			placeCaret(paragraph);
+		} else {
+			const newItem = document.createElement('li');
+			newItem.className = 'wn-task';
+			newItem.append(createCheckbox(), document.createTextNode(' '));
+			item.after(newItem);
+			placeCaret(newItem);
+		}
+		onInput();
+	}
+
+	function onEditorClick(event) {
+		const target = event.target;
+		const checkbox = target && target.closest ? target.closest('input.wn-checkbox') : null;
+		if (!checkbox) {
+			return;
+		}
+		event.preventDefault();
+		if (!state.current || !utils.canEdit(state.current.permission)) {
+			return;
+		}
+		checkbox.checked = !checkbox.checked;
+		if (checkbox.checked) {
+			checkbox.setAttribute('checked', 'checked');
+		} else {
+			checkbox.removeAttribute('checked');
+		}
+		onInput();
+	}
+
+	function onEditorPaste(event) {
+		event.preventDefault();
+		const text = event.clipboardData ? event.clipboardData.getData('text/plain') : '';
+		if (text) {
+			document.execCommand('insertText', false, text);
+		}
 		onInput();
 	}
 
@@ -375,29 +530,15 @@
 		if (!state.current || !utils.canEdit(state.current.permission)) {
 			return;
 		}
-		const start = elements.content.selectionStart;
-		const end = elements.content.selectionEnd;
-		const inline = {
-			bold: ['**', '**'],
-			italic: ['*', '*'],
-			underline: ['<u>', '</u>'],
-		};
-		let result = null;
-		if (inline[format]) {
-			result = utils.wrapText(elements.content.value, start, end, inline[format][0], inline[format][1]);
-		} else if (format === 'larger' || format === 'smaller') {
-			const direction = format === 'larger' ? -1 : 1;
-			result = utils.formatLines(elements.content.value, start, end, line => utils.headingLine(line, direction));
-		} else if (format === 'checklist') {
-			result = utils.formatLines(elements.content.value, start, end, utils.checklistLine);
-		}
-		if (!result) {
-			return;
-		}
-		elements.content.value = result.value;
-		elements.content.selectionStart = result.start;
-		elements.content.selectionEnd = result.end;
 		elements.content.focus();
+		document.execCommand('styleWithCSS', false, false);
+		if (format === 'bold' || format === 'italic' || format === 'underline') {
+			document.execCommand(format, false, null);
+		} else if (format === 'larger' || format === 'smaller') {
+			adjustHeading(format === 'larger' ? -1 : 1);
+		} else if (format === 'checklist') {
+			toggleChecklist();
+		}
 		onInput();
 	}
 
@@ -412,7 +553,7 @@
 		}
 
 		state.saving = true;
-		const content = elements.content.value;
+		const content = getEditorContent();
 		try {
 			const note = await api('/' + state.current.id, {
 				method: 'PUT',
@@ -420,7 +561,7 @@
 			});
 			state.current = note;
 			state.baseRevision = note.revision;
-			if (elements.content.value === content) {
+			if (getEditorContent() === content) {
 				state.dirty = false;
 				setStatus('Gespeichert');
 				setSaveState('✓', true);
@@ -455,7 +596,7 @@
 			if (note.revision !== state.baseRevision) {
 				state.current = note;
 				state.baseRevision = note.revision;
-				elements.content.value = note.content;
+				setEditorContent(note.content);
 				setStatus('Aktualisiert');
 				renderNoteList();
 			}
@@ -479,7 +620,7 @@
 			state.baseRevision = serverNote.revision;
 			state.dirty = false;
 			state.conflict = null;
-			elements.content.value = serverNote.content;
+			setEditorContent(serverNote.content);
 			elements.conflict.hidden = true;
 			setStatus('Neuere Version übernommen');
 		});
@@ -511,7 +652,7 @@
 		state.current = null;
 		state.dirty = false;
 		state.conflict = null;
-		elements.content.value = '';
+		elements.content.innerHTML = '';
 		elements.conflict.hidden = true;
 		setStatus('');
 		setSaveState('');
@@ -542,7 +683,8 @@
 		elements.shareButton.hidden = state.current.permission !== 'owner';
 		elements.deleteButton.hidden = state.current.permission !== 'owner';
 		const editable = utils.canEdit(state.current.permission);
-		elements.content.readOnly = !editable;
+		elements.content.contentEditable = editable ? 'true' : 'false';
+		elements.content.setAttribute('aria-readonly', String(!editable));
 		for (const button of elements.formatButtons) {
 			button.disabled = !editable;
 		}
@@ -560,7 +702,7 @@
 			state.current = null;
 			state.dirty = false;
 			state.conflict = null;
-			elements.content.value = '';
+			elements.content.innerHTML = '';
 			renderEditor();
 			await loadNotes();
 		} catch (error) {
