@@ -95,8 +95,10 @@
 				}
 				const task = item[1].match(/^\[([ xX])\]\s+(.*)$/);
 				if (task) {
-					const checked = task[1].toLowerCase() === 'x' ? ' checked="checked"' : '';
-					blocks.push('<li class="wn-task"><input type="checkbox" class="wn-checkbox" contenteditable="false"' + checked + '> ' + inlineToHtml(task[2]) + '</li>');
+					const isChecked = task[1].toLowerCase() === 'x';
+					const checked = isChecked ? ' checked="checked"' : '';
+					const className = isChecked ? 'wn-task wn-checked' : 'wn-task';
+					blocks.push('<li class="' + className + '"><input type="checkbox" class="wn-checkbox" contenteditable="false"' + checked + '> ' + inlineToHtml(task[2]) + '</li>');
 				} else {
 					blocks.push('<li>' + inlineToHtml(item[1]) + '</li>');
 				}

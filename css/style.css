@@ -71,6 +71,7 @@
 	align-items: flex-start;
 	gap: 6px;
 	min-width: 0;
+	overflow: hidden;
 	padding: 12px;
 	border: 1px solid var(--color-border);
 	border-radius: 10px;
@@ -98,13 +99,19 @@
 	display: -webkit-box;
 	-webkit-line-clamp: 3;
 	-webkit-box-orient: vertical;
+	width: 100%;
+	min-width: 0;
 	overflow: hidden;
+	overflow-wrap: anywhere;
+	word-break: break-word;
 	color: var(--color-text-maxcontrast);
 	font-size: 13px;
 }
 
 .wn-note-card small,
 .wn-list-empty {
+	max-width: 100%;
+	overflow-wrap: anywhere;
 	color: var(--color-text-maxcontrast);
 }
 
@@ -141,6 +148,21 @@
 
 .wn-editor-toolbar .button {
 	padding: 4px 8px;
+}
+
+.wn-editor-toolbar .icon-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+}
+
+.wn-format-icon {
+	display: block;
+	width: 18px;
+	height: 18px;
 }
 
 .wn-actions {
@@ -206,6 +228,15 @@
 #wn-content .wn-checkbox {
 	margin-right: 8px;
 	vertical-align: middle;
+}
+
+#wn-content li.wn-task.wn-checked {
+	color: var(--color-text-maxcontrast);
+	text-decoration: line-through;
+}
+
+#wn-content li.wn-task.wn-checked .wn-checkbox {
+	text-decoration: none;
 }
 
 #wn-content code {

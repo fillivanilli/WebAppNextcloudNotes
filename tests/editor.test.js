@@ -8,6 +8,7 @@ assert.match(html, /<strong>fett<\/strong>/);
 assert.match(html, /<em>kursiv<\/em>/);
 assert.match(html, /<u>unterstrichen<\/u>/);
 assert.match(html, /type="checkbox"/);
+assert.match(editor.markdownToHtml('- [x] erledigt'), /class="wn-task wn-checked"/);
 assert.equal(editor.htmlToMarkdown(html), markdown);
 
 assert.equal(

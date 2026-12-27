@@ -58,6 +58,19 @@
 		return data;
 	}
 
+	function formatIcon(name) {
+		const icons = {
+			larger: '<text x="2" y="17" font-size="14" font-weight="700" fill="currentColor">A</text><path d="M17 14V4m-4 4 4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+			smaller: '<text x="2" y="17" font-size="14" font-weight="700" fill="currentColor">A</text><path d="M17 4v10m-4-4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+			bold: '<text x="5" y="18" font-size="18" font-weight="700" fill="currentColor">B</text>',
+			italic: '<text x="7" y="18" font-size="18" font-style="italic" fill="currentColor">I</text>',
+			underline: '<text x="6" y="17" font-size="17" fill="currentColor">U</text><path d="M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+			checklist: '<path d="M3 5l2 2 4-4M3 12l2 2 4-4M3 19l2 2 4-4M13 6h8M13 13h8M13 20h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+			reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+		};
+		return '<svg class="wn-format-icon" viewBox="0 0 24 24" font-family="Arial, sans-serif" aria-hidden="true">' + (icons[name] || '') + '</svg>';
+	}
+
 	function init() {
 		const root = document.getElementById('wn-app');
 		root.innerHTML = `
@@ -94,12 +107,13 @@
 							</div>
 						</header>
 						<div class="wn-editor-toolbar" role="toolbar" aria-label="Text formatieren">
-							<button class="button" type="button" data-wn-format="larger" title="Größer: Überschrift eine Ebene höher">Größer</button>
-							<button class="button" type="button" data-wn-format="smaller" title="Kleiner: Überschrift eine Ebene tiefer">Kleiner</button>
-							<button class="button" type="button" data-wn-format="bold" title="Fett">Fett</button>
-							<button class="button" type="button" data-wn-format="italic" title="Kursiv">Kursiv</button>
-							<button class="button" type="button" data-wn-format="underline" title="Unterstrichen">Unterstrichen</button>
-							<button class="button" type="button" data-wn-format="checklist" title="Checkliste einfügen oder Haken umschalten">Checkliste</button>
+							<button class="button icon-button" type="button" data-wn-format="larger" aria-label="Größer" title="Größer">${formatIcon('larger')}</button>
+							<button class="button icon-button" type="button" data-wn-format="smaller" aria-label="Kleiner" title="Kleiner">${formatIcon('smaller')}</button>
+							<button class="button icon-button" type="button" data-wn-format="bold" aria-label="Fett" title="Fett">${formatIcon('bold')}</button>
+							<button class="button icon-button" type="button" data-wn-format="italic" aria-label="Kursiv" title="Kursiv">${formatIcon('italic')}</button>
+							<button class="button icon-button" type="button" data-wn-format="underline" aria-label="Unterstrichen" title="Unterstrichen">${formatIcon('underline')}</button>
+							<button class="button icon-button" type="button" data-wn-format="checklist" aria-label="Checkliste" title="Checkliste">${formatIcon('checklist')}</button>
+							<button class="button icon-button" type="button" data-wn-format="reset" aria-label="Formatierung zurücksetzen" title="Formatierung zurücksetzen">${formatIcon('reset')}</button>
 						</div>
 						<div id="wn-content" class="wn-content-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Notiz…"></div>
 						<div id="wn-status" class="wn-status"></div>
@@ -191,6 +205,7 @@
 		elements.content.addEventListener('input', onInput);
 		elements.content.addEventListener('keydown', onEditorKeyDown);
 		elements.content.addEventListener('click', onEditorClick);
+		elements.content.addEventListener('change', onEditorChange);
 		elements.content.addEventListener('paste', onEditorPaste);
 		for (const button of elements.formatButtons) {
 			button.addEventListener('mousedown', event => event.preventDefault());
@@ -498,22 +513,49 @@
 		onInput();
 	}
 
+	function syncCheckbox(checkbox) {
+		if (checkbox.checked) {
+			checkbox.setAttribute('checked', 'checked');
+		} else {
+			checkbox.removeAttribute('checked');
+		}
+		const item = checkbox.closest('li.wn-task');
+		if (item) {
+			item.classList.toggle('wn-checked', checkbox.checked);
+		}
+	}
+
 	function onEditorClick(event) {
 		const target = event.target;
 		const checkbox = target && target.closest ? target.closest('input.wn-checkbox') : null;
 		if (!checkbox) {
 			return;
 		}
-		event.preventDefault();
 		if (!state.current || !utils.canEdit(state.current.permission)) {
+			event.preventDefault();
 			return;
 		}
-		checkbox.checked = !checkbox.checked;
-		if (checkbox.checked) {
-			checkbox.setAttribute('checked', 'checked');
-		} else {
-			checkbox.removeAttribute('checked');
+		window.setTimeout(() => {
+			if (!checkbox.isConnected || !state.current || !utils.canEdit(state.current.permission)) {
+				return;
+			}
+			syncCheckbox(checkbox);
+			onInput();
+		}, 0);
+	}
+
+	function onEditorChange(event) {
+		const target = event.target;
+		const checkbox = target && target.closest ? target.closest('input.wn-checkbox') : null;
+		if (!checkbox) {
+			return;
 		}
+		if (!state.current || !utils.canEdit(state.current.permission)) {
+			checkbox.checked = !checkbox.checked;
+			syncCheckbox(checkbox);
+			return;
+		}
+		syncCheckbox(checkbox);
 		onInput();
 	}
 
@@ -524,6 +566,22 @@
 			document.execCommand('insertText', false, text);
 		}
 		onInput();
+	}
+
+	function resetFormat() {
+		const selection = window.getSelection();
+		if (!selection.rangeCount) {
+			return;
+		}
+		const block = closestBlock(selection.anchorNode);
+		const item = closestElement(selection.anchorNode, 'LI');
+		document.execCommand('removeFormat');
+		if (item && item.classList.contains('wn-task')) {
+			removeTask(item);
+		}
+		if (block && /^H[1-6]$/.test(block.tagName)) {
+			document.execCommand('formatBlock', false, '<p>');
+		}
 	}
 
 	function applyFormat(format) {
@@ -538,6 +596,8 @@
 			adjustHeading(format === 'larger' ? -1 : 1);
 		} else if (format === 'checklist') {
 			toggleChecklist();
+		} else if (format === 'reset') {
+			resetFormat();
 		}
 		onInput();
 	}
