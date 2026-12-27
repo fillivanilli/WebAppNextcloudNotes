@@ -209,6 +209,16 @@
 	border-color: var(--color-primary);
 }
 
+#wn-content.wn-mobile-editor {
+	display: block;
+	resize: vertical;
+	white-space: pre-wrap;
+}
+
+#wn-content.wn-mobile-editor::placeholder {
+	color: var(--color-text-maxcontrast);
+}
+
 #wn-content:empty::before {
 	content: attr(data-placeholder);
 	color: var(--color-text-maxcontrast);

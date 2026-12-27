@@ -12,6 +12,10 @@
 	const usersApiBase = (window.OC && typeof window.OC.generateUrl === 'function'
 		? window.OC.generateUrl('/apps/fillnotes/api/users')
 		: '/apps/fillnotes/api/users').replace(/\/+$/, '');
+	const mobileEditor = Boolean(
+		(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+		|| /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+	);
 	const state = {
 		notes: [],
 		current: null,
@@ -127,7 +131,9 @@
 							<button class="button icon-button" type="button" data-wn-format="checklist" aria-label="Checkliste" title="Checkliste">${formatIcon('checklist')}</button>
 							<button class="button icon-button" type="button" data-wn-format="reset" aria-label="Formatierung zurücksetzen" title="Formatierung zurücksetzen">${formatIcon('reset')}</button>
 						</div>
-						<div id="wn-content" class="wn-content-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Notiz…"></div>
+						${mobileEditor
+							? '<textarea id="wn-content" class="wn-mobile-editor" placeholder="Notiz…" aria-label="Notiz" spellcheck="true"></textarea>'
+							: '<div id="wn-content" class="wn-content-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Notiz…"></div>'}
 						<div id="wn-status" class="wn-status"></div>
 						<div id="wn-conflict" class="wn-conflict" hidden></div>
 					</div>
@@ -239,12 +245,14 @@
 		elements.gridView.addEventListener('click', () => setView('grid'));
 		elements.listView.addEventListener('click', () => setView('list'));
 		elements.content.addEventListener('input', onInput);
-		document.addEventListener('keydown', onEditorKeyDown, true);
-		document.addEventListener('keyup', onEditorKeyUp, true);
-		document.addEventListener('beforeinput', onEditorBeforeInput, true);
-		elements.content.addEventListener('click', onEditorClick);
-		elements.content.addEventListener('change', onEditorChange);
-		elements.content.addEventListener('paste', onEditorPaste);
+		if (!mobileEditor) {
+			document.addEventListener('keydown', onEditorKeyDown, true);
+			document.addEventListener('keyup', onEditorKeyUp, true);
+			document.addEventListener('beforeinput', onEditorBeforeInput, true);
+			elements.content.addEventListener('click', onEditorClick);
+			elements.content.addEventListener('change', onEditorChange);
+			elements.content.addEventListener('paste', onEditorPaste);
+		}
 		for (const button of elements.formatButtons) {
 			button.addEventListener('mousedown', event => event.preventDefault());
 			button.addEventListener('click', () => applyFormat(button.dataset.wnFormat));
@@ -468,14 +476,29 @@
 	}
 
 	function setEditorContent(markdown) {
+		if (mobileEditor) {
+			elements.content.value = markdown || '';
+			return;
+		}
 		elements.content.innerHTML = editor.markdownToHtml(markdown);
 		normalizeChecklistDom();
 	}
 
 	function getEditorContent() {
+		if (mobileEditor) {
+			return elements.content.value;
+		}
 		return editor.domToMarkdown
 			? editor.domToMarkdown(elements.content)
 			: editor.htmlToMarkdown(elements.content.innerHTML);
+	}
+
+	function clearEditorContent() {
+		if (mobileEditor) {
+			elements.content.value = '';
+		} else {
+			elements.content.innerHTML = '';
+		}
 	}
 
 	function onInput() {
@@ -868,8 +891,81 @@
 		}
 	}
 
+	function mobileLineBounds() {
+		const value = elements.content.value;
+		const cursor = elements.content.selectionStart;
+		const start = cursor > 0 ? value.lastIndexOf('\n', cursor - 1) + 1 : 0;
+		let end = value.indexOf('\n', cursor);
+		if (end === -1) {
+			end = value.length;
+		}
+		return { start, end, line: value.slice(start, end) };
+	}
+
+	function replaceMobileLine(replacement) {
+		const bounds = mobileLineBounds();
+		const start = elements.content.selectionStart;
+		const end = elements.content.selectionEnd;
+		const delta = replacement.length - (bounds.end - bounds.start);
+		elements.content.value = elements.content.value.slice(0, bounds.start) + replacement + elements.content.value.slice(bounds.end);
+		elements.content.focus();
+		elements.content.setSelectionRange(start + delta, end + delta);
+		onInput();
+	}
+
+	function applyMobileFormat(format) {
+		elements.content.focus();
+		const markers = {
+			bold: ['**', '**'],
+			italic: ['*', '*'],
+			underline: ['<u>', '</u>'],
+		};
+		if (markers[format]) {
+			const start = elements.content.selectionStart;
+			const end = elements.content.selectionEnd;
+			const value = elements.content.value;
+			const selected = value.slice(start, end);
+			const [before, after] = markers[format];
+			elements.content.value = value.slice(0, start) + before + selected + after + value.slice(end);
+			elements.content.setSelectionRange(start + before.length, start + before.length + selected.length);
+			onInput();
+			return;
+		}
+		const bounds = mobileLineBounds();
+		if (format === 'larger' || format === 'smaller') {
+			const match = bounds.line.match(/^(#{1,6})\s+/);
+			const current = match ? match[1].length : 0;
+			const next = editor.nextHeadingLevel(current, format === 'larger' ? -1 : 1);
+			replaceMobileLine('#'.repeat(next) + ' ' + bounds.line.replace(/^(#{1,6})\s+/, ''));
+			return;
+		}
+		if (format === 'checklist') {
+			const task = bounds.line.match(/^(\s*)- \[[ xX]\]\s+(.*)$/);
+			const bullet = bounds.line.match(/^(\s*)- (.*)$/);
+			if (task) {
+				replaceMobileLine(task[1] + '- ' + task[2]);
+			} else if (bullet) {
+				replaceMobileLine(bullet[1] + '- [ ] ' + bullet[2]);
+			} else {
+				replaceMobileLine('- [ ] ' + bounds.line);
+			}
+			return;
+		}
+		if (format === 'reset') {
+			const cleaned = bounds.line
+				.replace(/^(#{1,6})\s+/, '')
+				.replace(/^(\s*)- \[[ xX]\]\s+/, '$1- ')
+				.replace(/\*\*|__|<\/?u>|`/g, '');
+			replaceMobileLine(cleaned);
+		}
+	}
+
 	function applyFormat(format) {
 		if (!state.current || !utils.canEdit(state.current.permission)) {
+			return;
+		}
+		if (mobileEditor) {
+			applyMobileFormat(format);
 			return;
 		}
 		elements.content.focus();
@@ -996,7 +1092,7 @@
 		state.current = null;
 		state.dirty = false;
 		state.conflict = null;
-		elements.content.innerHTML = '';
+		clearEditorContent();
 		elements.conflict.hidden = true;
 		setStatus('');
 		setSaveState('');
@@ -1027,7 +1123,11 @@
 		elements.shareButton.hidden = state.current.permission !== 'owner';
 		elements.deleteButton.hidden = state.current.permission !== 'owner';
 		const editable = utils.canEdit(state.current.permission);
-		elements.content.contentEditable = editable ? 'true' : 'false';
+		if (mobileEditor) {
+			elements.content.readOnly = !editable;
+		} else {
+			elements.content.contentEditable = editable ? 'true' : 'false';
+		}
 		elements.content.setAttribute('aria-readonly', String(!editable));
 		for (const button of elements.formatButtons) {
 			button.disabled = !editable;
@@ -1052,7 +1152,7 @@
 				state.current = null;
 				state.dirty = false;
 				state.conflict = null;
-				elements.content.innerHTML = '';
+				clearEditorContent();
 				renderEditor();
 			}
 			await loadNotes();
