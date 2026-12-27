@@ -90,6 +90,34 @@
 		return '<svg class="wn-format-icon" viewBox="0 0 24 24" font-family="Arial, sans-serif" aria-hidden="true">' + (icons[name] || '') + '</svg>';
 	}
 
+	function initMobileViewport() {
+		if (!mobileEditor) {
+			return;
+		}
+		let baseline = window.innerHeight;
+		const update = () => {
+			const viewport = window.visualViewport;
+			const height = viewport ? viewport.height : window.innerHeight;
+			if (height >= baseline * 0.9) {
+				baseline = height;
+			}
+			const keyboardOpen = baseline - height > 150;
+			document.body.classList.toggle('wn-keyboard-open', keyboardOpen);
+			if (keyboardOpen) {
+				document.documentElement.style.setProperty('--wn-keyboard-height', Math.max(200, height - 48) + 'px');
+			} else {
+				document.documentElement.style.removeProperty('--wn-keyboard-height');
+			}
+		};
+		if (window.visualViewport) {
+			window.visualViewport.addEventListener('resize', update);
+			window.visualViewport.addEventListener('scroll', update);
+		} else {
+			window.addEventListener('resize', update);
+		}
+		update();
+	}
+
 	function init() {
 		const root = document.getElementById('wn-app');
 		root.innerHTML = `
@@ -289,6 +317,7 @@
 		});
 		elements.settingsForm.addEventListener('submit', saveSettings);
 
+		initMobileViewport();
 		loadPreferences();
 		loadNotes();
 		window.setInterval(pollNote, 2000);

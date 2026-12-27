@@ -676,3 +676,33 @@
 		background: var(--color-main-background);
 	}
 }
+
+body.wn-keyboard-open .wn-editor-header,
+body.wn-keyboard-open .wn-status {
+	display: none;
+}
+
+body.wn-keyboard-open .wn-editor {
+	padding-top: 8px;
+}
+
+body.wn-keyboard-open .wn-layout,
+body.wn-keyboard-open .wn-layout:not(.wn-grid-mode) .wn-editor,
+body.wn-keyboard-open .wn-editor.wn-editor-open {
+	height: var(--wn-keyboard-height) !important;
+	max-height: var(--wn-keyboard-height) !important;
+}
+
+body.wn-keyboard-open .wn-editor-toolbar {
+	margin-bottom: 4px;
+}
+
+@media (pointer: coarse), (max-width: 800px) {
+	.wn-editor #wn-content.wn-mobile-blocks {
+		flex: 1 1 auto !important;
+		min-height: 0 !important;
+		overflow-y: auto !important;
+		-webkit-overflow-scrolling: touch;
+		overscroll-behavior: contain;
+	}
+}
