@@ -27,6 +27,9 @@ assert.equal(utils.headingLine('# Text', -1), '# Text');
 assert.equal(utils.checklistLine('Milch'), '- [ ] Milch');
 assert.equal(utils.checklistLine('- [ ] Milch'), '- [x] Milch');
 assert.equal(utils.checklistLine('- [x] Milch'), '- [ ] Milch');
+assert.equal(utils.checklistPrefix('- [ ] Milch'), '- [ ] ');
+assert.equal(utils.checklistPrefix('- [x] Milch'), '- [ ] ');
+assert.equal(utils.checklistPrefix('Milch'), null);
 assert.equal(utils.formatLines('Eins\nZwei', 0, 9, utils.checklistLine).value, '- [ ] Eins\n- [ ] Zwei');
 
 console.log('Utility tests passed.');

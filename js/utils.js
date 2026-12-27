@@ -90,6 +90,11 @@
 		return '#'.repeat(level) + ' ' + match[2];
 	}
 
+	function checklistPrefix(line) {
+		const match = line.match(/^(\s*)[-*+]\s+\[[ xX]\]\s+/);
+		return match ? match[0].replace(/\[x\]/i, '[ ]') : null;
+	}
+
 	function checklistLine(line) {
 		const checklist = line.match(/^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$/);
 		if (checklist) {
@@ -103,5 +108,5 @@
 		return '- [ ] ' + line;
 	}
 
-	return { noteTitle, notePreview, permissionLabel, canEdit, wrapText, formatLines, headingLine, checklistLine };
+	return { noteTitle, notePreview, permissionLabel, canEdit, wrapText, formatLines, headingLine, checklistPrefix, checklistLine };
 });

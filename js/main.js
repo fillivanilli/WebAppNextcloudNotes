@@ -73,7 +73,9 @@
 						<button id="wn-grid-view" class="button" type="button">Kacheln</button>
 						<button id="wn-list-view" class="button" type="button">Liste</button>
 					</div>
-					<input id="wn-search" class="wn-search" type="search" placeholder="Notizen filtern …">
+					<div class="wn-search-container">
+						<input id="wn-search" class="wn-search" type="search" placeholder="Notizen filtern …">
+					</div>
 					<div id="wn-note-list" class="wn-note-list wn-grid"></div>
 				</aside>
 				<section class="wn-editor">
@@ -186,7 +188,9 @@
 		elements.gridView.addEventListener('click', () => setView('grid'));
 		elements.listView.addEventListener('click', () => setView('list'));
 		elements.content.addEventListener('input', onInput);
+		elements.content.addEventListener('keydown', onEditorKeyDown);
 		for (const button of elements.formatButtons) {
+			button.addEventListener('mousedown', event => event.preventDefault());
 			button.addEventListener('click', () => applyFormat(button.dataset.wnFormat));
 		}
 		elements.shareButton.addEventListener('click', openShareDialog);
@@ -254,6 +258,9 @@
 	}
 
 	function sharedText(note) {
+		if (note.permission !== 'owner') {
+			return note.owner ? 'geteilt von: ' + note.owner : '';
+		}
 		const shared = Array.isArray(note.shared_with) ? note.shared_with.filter(Boolean) : [];
 		return shared.length ? 'geteilt mit: ' + shared.join(', ') : '';
 	}
@@ -343,6 +350,25 @@
 		setSaveState('…');
 		window.clearTimeout(state.saveTimer);
 		state.saveTimer = window.setTimeout(saveNote, 600);
+	}
+
+	function onEditorKeyDown(event) {
+		if (event.key !== 'Enter' || event.shiftKey) {
+			return;
+		}
+		const start = elements.content.selectionStart;
+		const end = elements.content.selectionEnd;
+		if (start !== end) {
+			return;
+		}
+		const lineStart = start === 0 ? 0 : elements.content.value.lastIndexOf('\n', start - 1) + 1;
+		const prefix = utils.checklistPrefix(elements.content.value.slice(lineStart, start));
+		if (prefix === null) {
+			return;
+		}
+		event.preventDefault();
+		elements.content.setRangeText('\n' + prefix, start, end, 'end');
+		onInput();
 	}
 
 	function applyFormat(format) {

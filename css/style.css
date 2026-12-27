@@ -268,10 +268,14 @@
 	position: relative;
 }
 
-.wn-search {
+.wn-search-container {
 	position: sticky;
 	top: 0;
 	z-index: 10;
+	background: var(--color-main-background);
+}
+
+.wn-search {
 	box-sizing: border-box;
 	width: 100%;
 	margin: 0 0 12px;
@@ -352,10 +356,13 @@
 
 .wn-layout:not(.wn-grid-mode) {
 	height: calc(100vh - 48px);
+	height: calc(100dvh - 48px);
 }
 
 .wn-layout:not(.wn-grid-mode) .wn-sidebar,
 .wn-layout:not(.wn-grid-mode) .wn-editor {
+	height: calc(100vh - 48px);
+	height: calc(100dvh - 48px);
 	max-height: calc(100vh - 48px);
 	overflow-y: auto;
 }
