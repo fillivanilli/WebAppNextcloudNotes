@@ -65,6 +65,13 @@
 	grid-template-columns: 1fr;
 }
 
+.wn-note-card,
+.wn-context-menu {
+	-webkit-touch-callout: none;
+	-webkit-user-select: none;
+	user-select: none;
+}
+
 .wn-note-card {
 	display: flex;
 	flex-direction: column;

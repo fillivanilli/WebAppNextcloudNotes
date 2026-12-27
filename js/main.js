@@ -207,6 +207,7 @@
 		elements.contextMenu = document.getElementById('wn-context-menu');
 		elements.contextShare = document.getElementById('wn-context-share');
 		elements.contextDelete = document.getElementById('wn-context-delete');
+		elements.contextMenu.addEventListener('selectstart', event => event.preventDefault());
 
 		elements.contextShare.addEventListener('click', () => {
 			const id = state.contextNoteId;
@@ -353,6 +354,7 @@
 			meta.textContent = sharedText(note);
 			meta.hidden = !meta.textContent;
 			card.append(title, preview, meta);
+			card.addEventListener('selectstart', event => event.preventDefault());
 			card.addEventListener('contextmenu', event => {
 				event.preventDefault();
 				openContextMenu(note.id, event.clientX, event.clientY);
