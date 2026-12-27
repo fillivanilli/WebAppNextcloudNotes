@@ -482,7 +482,6 @@
 		if (!state.current) {
 			return;
 		}
-		normalizeChecklistDom();
 		state.current.content = getEditorContent();
 		state.dirty = true;
 		setStatus('Änderungen werden gespeichert …');
@@ -564,6 +563,7 @@
 			} else {
 				addTask(item);
 			}
+			placeCaret(item);
 			return;
 		}
 		document.execCommand('insertUnorderedList');
@@ -574,6 +574,7 @@
 			: null;
 		if (newItem) {
 			addTask(newItem);
+			placeCaret(newItem);
 		}
 	}
 
@@ -610,6 +611,16 @@
 					|| (child.nodeType === 1 && !child.textContent.trim() && !child.querySelector('input, img'))) {
 					child.remove();
 				}
+			}
+		}
+		for (const item of Array.from(elements.content.querySelectorAll('li:not(.wn-task)'))) {
+			if (!item.textContent.trim() && !item.querySelector('input, img')) {
+				item.remove();
+			}
+		}
+		for (const list of Array.from(elements.content.querySelectorAll('ul, ol'))) {
+			if (!list.children.length) {
+				list.remove();
 			}
 		}
 		for (const item of elements.content.querySelectorAll('li.wn-task')) {
@@ -691,15 +702,15 @@
 			return;
 		}
 		const item = closestElement(selection.anchorNode, 'LI');
-		if (!item || !item.classList.contains('wn-task')) {
+		if (!item) {
 			return;
 		}
 		event.preventDefault();
+		const list = item.parentElement;
 		if (!item.textContent.trim()) {
-			const list = item.parentElement;
 			const paragraph = document.createElement('p');
 			paragraph.appendChild(document.createElement('br'));
-			if (list && list.tagName === 'UL') {
+			if (list && (list.tagName === 'UL' || list.tagName === 'OL')) {
 				item.remove();
 				if (list.children.length) {
 					list.after(paragraph);
@@ -712,8 +723,10 @@
 			placeCaret(paragraph);
 		} else {
 			const newItem = document.createElement('li');
-			newItem.className = 'wn-task';
-			newItem.append(createCheckbox(), document.createTextNode(' '));
+			if (item.classList.contains('wn-task')) {
+				newItem.className = 'wn-task';
+				newItem.append(createCheckbox(), document.createTextNode(' '));
+			}
 			item.after(newItem);
 			placeCaret(newItem);
 		}
