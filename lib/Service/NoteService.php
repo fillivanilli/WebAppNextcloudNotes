@@ -392,13 +392,17 @@ class NoteService {
 			return self::DEFAULT_NOTES_FOLDER;
 		}
 
+		$parts = [];
 		foreach (explode('/', $path) as $part) {
 			if ($part === '' || $part === '.' || $part === '..') {
 				throw new \InvalidArgumentException('Ungültiger Ordnerpfad.');
 			}
+			if ($parts === [] || end($parts) !== $part) {
+				$parts[] = $part;
+			}
 		}
 
-		return $path;
+		return implode('/', $parts);
 	}
 
 	private function notesFolder(string $userId, bool $create): Folder {
