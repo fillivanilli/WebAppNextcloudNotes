@@ -26,6 +26,7 @@
 		contextTimer: null,
 		contextStart: null,
 		suppressContextClick: false,
+		lastEnterAt: 0,
 	};
 	const elements = {};
 
@@ -245,8 +246,9 @@
 		elements.gridView.addEventListener('click', () => setView('grid'));
 		elements.listView.addEventListener('click', () => setView('list'));
 		elements.content.addEventListener('input', onInput);
-		elements.content.addEventListener('keydown', onEditorKeyDown);
-		elements.content.addEventListener('beforeinput', onEditorBeforeInput);
+		document.addEventListener('keydown', onEditorKeyDown, true);
+		document.addEventListener('keyup', onEditorKeyUp, true);
+		document.addEventListener('beforeinput', onEditorBeforeInput, true);
 		elements.content.addEventListener('click', onEditorClick);
 		elements.content.addEventListener('change', onEditorChange);
 		elements.content.addEventListener('paste', onEditorPaste);
@@ -717,6 +719,11 @@
 		if (event.shiftKey) {
 			return;
 		}
+		const now = Date.now();
+		if (now - state.lastEnterAt < 300) {
+			return;
+		}
+		state.lastEnterAt = now;
 		const selection = ensureEditorSelection();
 		if (!selection.isCollapsed) {
 			selection.deleteFromDocument();
@@ -775,14 +782,26 @@
 		onInput();
 	}
 
+	function isEditorEvent(event) {
+		return event.target === elements.content
+			|| elements.content.contains(event.target)
+			|| document.activeElement === elements.content;
+	}
+
 	function onEditorKeyDown(event) {
-		if (event.key === 'Enter' || event.keyCode === 13) {
+		if (isEditorEvent(event) && (event.key === 'Enter' || event.keyCode === 13)) {
+			handleEditorEnter(event);
+		}
+	}
+
+	function onEditorKeyUp(event) {
+		if (isEditorEvent(event) && (event.key === 'Enter' || event.keyCode === 13)) {
 			handleEditorEnter(event);
 		}
 	}
 
 	function onEditorBeforeInput(event) {
-		if (event.inputType === 'insertParagraph') {
+		if (isEditorEvent(event) && event.inputType === 'insertParagraph') {
 			handleEditorEnter(event);
 		}
 	}

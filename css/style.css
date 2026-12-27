@@ -391,8 +391,15 @@
 
 .wn-share-form input,
 .wn-share-form select {
+	box-sizing: border-box;
 	min-width: 0;
-	padding: 8px;
+	min-height: 48px !important;
+	padding: 12px !important;
+	font-size: 16px !important;
+}
+
+.wn-share-form .button {
+	min-height: 48px;
 }
 
 .wn-settings-form {
@@ -404,7 +411,9 @@
 .wn-settings-form input {
 	flex: 1;
 	min-width: 0;
-	padding: 8px;
+	min-height: 48px !important;
+	padding: 12px !important;
+	font-size: 16px !important;
 }
 
 .wn-dialog p {
@@ -449,8 +458,10 @@
 .wn-search {
 	box-sizing: border-box;
 	width: 100%;
+	min-height: 48px !important;
 	margin: 0 0 12px;
-	padding: 8px;
+	padding: 12px !important;
+	font-size: 16px !important;
 	background: var(--color-main-background);
 }
 
