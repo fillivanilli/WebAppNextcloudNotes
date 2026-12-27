@@ -502,8 +502,8 @@
 	}
 
 	function autoSizeMobileInput(field) {
-		field.style.height = 'auto';
-		field.style.height = Math.max(field.scrollHeight, 24) + 'px';
+		field.style.setProperty('height', 'auto', 'important');
+		field.style.setProperty('height', Math.max(field.scrollHeight, 24) + 'px', 'important');
 	}
 
 	function focusMobileBlock(id, position = 'end') {
