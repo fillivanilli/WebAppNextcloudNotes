@@ -67,6 +67,9 @@
 			underline: '<text x="6" y="17" font-size="17" fill="currentColor">U</text><path d="M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 			checklist: '<path d="M3 5l2 2 4-4M3 12l2 2 4-4M3 19l2 2 4-4M13 6h8M13 13h8M13 20h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
 			reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+			delete: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+			share: '<circle cx="18" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="19" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+			overview: '<rect x="3" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="14" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="14" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="2"/>',
 		};
 		return '<svg class="wn-format-icon" viewBox="0 0 24 24" font-family="Arial, sans-serif" aria-hidden="true">' + (icons[name] || '') + '</svg>';
 	}
@@ -101,9 +104,9 @@
 								<span id="wn-save-state" class="wn-save-state" aria-live="polite"></span>
 							</div>
 							<div class="wn-actions">
-								<button id="wn-delete" class="button danger" type="button">Löschen</button>
-								<button id="wn-share" class="button" type="button">Teilen</button>
-								<button id="wn-close-editor" class="button wn-close-editor" type="button">zur Übersicht</button>
+								<button id="wn-delete" class="button danger icon-button" type="button" aria-label="Löschen" title="Löschen">${formatIcon('delete')}</button>
+								<button id="wn-share" class="button icon-button" type="button" aria-label="Teilen" title="Teilen">${formatIcon('share')}</button>
+								<button id="wn-close-editor" class="button icon-button wn-close-editor" type="button" aria-label="zur Übersicht" title="zur Übersicht">${formatIcon('overview')}</button>
 							</div>
 						</header>
 						<div class="wn-editor-toolbar" role="toolbar" aria-label="Text formatieren">
@@ -466,18 +469,36 @@
 		}
 	}
 
+	function setBlockHeading(block, level) {
+		const tagName = level === 0 ? 'p' : 'h' + level;
+		if (block.tagName.toLowerCase() === tagName) {
+			return;
+		}
+		const replacement = document.createElement(tagName);
+		while (block.firstChild) {
+			replacement.appendChild(block.firstChild);
+		}
+		block.replaceWith(replacement);
+		placeCaret(replacement);
+	}
+
 	function adjustHeading(direction) {
 		const selection = window.getSelection();
 		if (!selection.rangeCount) {
 			return;
 		}
 		const block = closestBlock(selection.anchorNode);
-		let level = 1;
-		if (block && /^H[1-6]$/.test(block.tagName)) {
-			level = Number(block.tagName[1]);
+		const currentLevel = block && /^H[1-6]$/.test(block.tagName) ? Number(block.tagName[1]) : 0;
+		const nextLevel = editor.nextHeadingLevel(currentLevel, direction);
+		const hasNestedBlock = block && block.querySelector('ul, ol, p, div, h1, h2, h3, h4, h5, h6');
+		if (block && !hasNestedBlock) {
+			setBlockHeading(block, nextLevel);
+			return;
 		}
-		const nextLevel = Math.max(1, Math.min(6, level + direction));
-		document.execCommand('formatBlock', false, '<h' + nextLevel + '>');
+		const changed = document.execCommand('formatBlock', false, 'H' + nextLevel);
+		if (!changed) {
+			document.execCommand('formatBlock', false, '<h' + nextLevel + '>');
+		}
 	}
 
 	function onEditorKeyDown(event) {

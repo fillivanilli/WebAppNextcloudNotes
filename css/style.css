@@ -150,7 +150,7 @@
 	padding: 4px 8px;
 }
 
-.wn-editor-toolbar .icon-button {
+.icon-button {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -222,7 +222,19 @@
 
 #wn-content li.wn-task {
 	list-style: none;
-	margin-left: -20px;
+	margin: 0 0 0 -20px;
+	padding: 2px 0;
+	line-height: 1.4;
+}
+
+#wn-content li.wn-task + li.wn-task {
+	margin-top: 2px;
+}
+
+#wn-content li.wn-task > div,
+#wn-content li.wn-task > p {
+	display: inline;
+	margin: 0;
 }
 
 #wn-content .wn-checkbox {
@@ -409,7 +421,7 @@
 }
 
 .wn-grid-mode .wn-close-editor {
-	display: inline-block;
+	display: inline-flex;
 }
 
 .wn-list .wn-card-preview {
