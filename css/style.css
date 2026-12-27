@@ -216,6 +216,11 @@
 	padding: 12px !important;
 }
 
+.wn-mobile-blocks > .wn-mobile-input,
+.wn-mobile-blocks > .wn-mobile-task-row {
+	flex: 0 0 auto;
+}
+
 .wn-mobile-input {
 	display: block;
 	width: 100%;
