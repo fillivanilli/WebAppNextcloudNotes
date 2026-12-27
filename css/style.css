@@ -384,7 +384,7 @@
 
 .wn-share-form {
 	display: grid;
-	grid-template-columns: 1fr auto auto auto;
+	grid-template-columns: minmax(0, 1fr) auto auto;
 	gap: 8px;
 	margin-top: 16px;
 }

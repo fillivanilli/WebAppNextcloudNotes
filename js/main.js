@@ -142,14 +142,9 @@
 					<div id="wn-share-list"></div>
 					<form id="wn-share-form" class="wn-share-form">
 						<select id="wn-recipient" required></select>
-						<input id="wn-recipient-manual" placeholder="Gruppen-ID (optional)" hidden>
-						<select id="wn-recipient-type">
-							<option value="user">Benutzer</option>
-							<option value="group">Gruppe</option>
-						</select>
 						<select id="wn-share-permission">
-							<option value="read">Lesen</option>
 							<option value="edit">Bearbeiten</option>
+							<option value="read">Lesen</option>
 						</select>
 						<button class="button primary" type="submit">Teilen</button>
 					</form>
@@ -199,8 +194,6 @@
 		elements.shareList = document.getElementById('wn-share-list');
 		elements.shareForm = document.getElementById('wn-share-form');
 		elements.recipient = document.getElementById('wn-recipient');
-		elements.recipientManual = document.getElementById('wn-recipient-manual');
-		elements.recipientType = document.getElementById('wn-recipient-type');
 		elements.sharePermission = document.getElementById('wn-share-permission');
 		elements.shareStatus = document.getElementById('wn-share-status');
 		elements.settingsButton = document.getElementById('wn-settings');
@@ -265,8 +258,6 @@
 			}
 		});
 		elements.shareForm.addEventListener('submit', createShare);
-		elements.recipientType.addEventListener('change', updateRecipientInput);
-		updateRecipientInput();
 		elements.settingsButton.addEventListener('click', openSettingsDialog);
 		elements.settingsClose.addEventListener('click', closeSettingsDialog);
 		elements.settingsBackdrop.addEventListener('click', event => {
@@ -1092,19 +1083,10 @@
 		}
 	}
 
-	function updateRecipientInput() {
-		const group = elements.recipientType.value === 'group';
-		elements.recipient.hidden = group;
-		elements.recipientManual.hidden = !group;
-		elements.recipient.required = !group;
-		elements.recipientManual.required = group;
-	}
-
 	async function openShareDialog() {
 		if (!state.current || state.current.permission !== 'owner') {
 			return;
 		}
-		updateRecipientInput();
 		elements.dialogBackdrop.hidden = false;
 		await Promise.all([loadShares(), loadUsers()]);
 	}
@@ -1195,8 +1177,8 @@
 			await api('/' + state.current.id + '/shares', {
 				method: 'POST',
 				body: {
-					recipient: elements.recipientType.value === 'group' ? elements.recipientManual.value : elements.recipient.value,
-					type: elements.recipientType.value,
+					recipient: elements.recipient.value,
+					type: 'user',
 					permission: elements.sharePermission.value,
 				},
 			});
