@@ -132,6 +132,17 @@
 	margin-bottom: 12px;
 }
 
+.wn-editor-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-bottom: 8px;
+}
+
+.wn-editor-toolbar .button {
+	padding: 4px 8px;
+}
+
 .wn-actions {
 	display: flex;
 	gap: 8px;
@@ -258,10 +269,14 @@
 }
 
 .wn-search {
+	position: sticky;
+	top: 0;
+	z-index: 10;
 	box-sizing: border-box;
 	width: 100%;
 	margin: 0 0 12px;
 	padding: 8px;
+	background: var(--color-main-background);
 }
 
 .wn-save-state {

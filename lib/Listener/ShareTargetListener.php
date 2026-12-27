@@ -16,7 +16,19 @@ class ShareTargetListener implements IEventListener {
 
 		$target = $event->getShare()->getTarget();
 		if (is_string($target) && str_contains($target, '/freigaben/')) {
+			$event->setParent($this->normalizedParent($target));
 			$event->setCreateParent(true);
 		}
+	}
+
+	private function normalizedParent(string $target): string {
+		$parts = [];
+		foreach (explode('/', trim(dirname($target), '/')) as $part) {
+			if ($part !== '' && ($parts === [] || end($parts) !== $part)) {
+				$parts[] = $part;
+			}
+		}
+
+		return '/' . implode('/', $parts);
 	}
 }

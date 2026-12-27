@@ -90,6 +90,14 @@
 								<button id="wn-close-editor" class="button wn-close-editor" type="button">zur Übersicht</button>
 							</div>
 						</header>
+						<div class="wn-editor-toolbar" role="toolbar" aria-label="Markdown formatieren">
+							<button class="button" type="button" data-wn-format="larger" title="Größer: Überschrift eine Ebene höher">Größer</button>
+							<button class="button" type="button" data-wn-format="smaller" title="Kleiner: Überschrift eine Ebene tiefer">Kleiner</button>
+							<button class="button" type="button" data-wn-format="bold" title="Fett">Fett</button>
+							<button class="button" type="button" data-wn-format="italic" title="Kursiv">Kursiv</button>
+							<button class="button" type="button" data-wn-format="underline" title="Unterstrichen">Unterstrichen</button>
+							<button class="button" type="button" data-wn-format="checklist" title="Checkliste einfügen oder Haken umschalten">Checkliste</button>
+						</div>
 						<textarea id="wn-content" placeholder="Notiz…"></textarea>
 						<div id="wn-status" class="wn-status"></div>
 						<div id="wn-conflict" class="wn-conflict" hidden></div>
@@ -150,6 +158,7 @@
 		elements.shareButton = document.getElementById('wn-share');
 		elements.deleteButton = document.getElementById('wn-delete');
 		elements.content = document.getElementById('wn-content');
+		elements.formatButtons = Array.from(document.querySelectorAll('[data-wn-format]'));
 		elements.status = document.getElementById('wn-status');
 		elements.conflict = document.getElementById('wn-conflict');
 		elements.dialogBackdrop = document.getElementById('wn-dialog-backdrop');
@@ -177,6 +186,9 @@
 		elements.gridView.addEventListener('click', () => setView('grid'));
 		elements.listView.addEventListener('click', () => setView('list'));
 		elements.content.addEventListener('input', onInput);
+		for (const button of elements.formatButtons) {
+			button.addEventListener('click', () => applyFormat(button.dataset.wnFormat));
+		}
 		elements.shareButton.addEventListener('click', openShareDialog);
 		elements.deleteButton.addEventListener('click', deleteNote);
 		elements.dialogClose.addEventListener('click', closeShareDialog);
@@ -333,6 +345,36 @@
 		state.saveTimer = window.setTimeout(saveNote, 600);
 	}
 
+	function applyFormat(format) {
+		if (!state.current || !utils.canEdit(state.current.permission)) {
+			return;
+		}
+		const start = elements.content.selectionStart;
+		const end = elements.content.selectionEnd;
+		const inline = {
+			bold: ['**', '**'],
+			italic: ['*', '*'],
+			underline: ['<u>', '</u>'],
+		};
+		let result = null;
+		if (inline[format]) {
+			result = utils.wrapText(elements.content.value, start, end, inline[format][0], inline[format][1]);
+		} else if (format === 'larger' || format === 'smaller') {
+			const direction = format === 'larger' ? -1 : 1;
+			result = utils.formatLines(elements.content.value, start, end, line => utils.headingLine(line, direction));
+		} else if (format === 'checklist') {
+			result = utils.formatLines(elements.content.value, start, end, utils.checklistLine);
+		}
+		if (!result) {
+			return;
+		}
+		elements.content.value = result.value;
+		elements.content.selectionStart = result.start;
+		elements.content.selectionEnd = result.end;
+		elements.content.focus();
+		onInput();
+	}
+
 	async function saveNote() {
 		window.clearTimeout(state.saveTimer);
 		if (!state.current || !state.dirty || state.saving) {
@@ -473,7 +515,11 @@
 		elements.permission.hidden = !shared;
 		elements.shareButton.hidden = state.current.permission !== 'owner';
 		elements.deleteButton.hidden = state.current.permission !== 'owner';
-		elements.content.readOnly = !utils.canEdit(state.current.permission);
+		const editable = utils.canEdit(state.current.permission);
+		elements.content.readOnly = !editable;
+		for (const button of elements.formatButtons) {
+			button.disabled = !editable;
+		}
 	}
 
 	async function deleteNote() {

@@ -9,8 +9,9 @@ Responsive Nextcloud-Web-App für Notizen im Google-Keep-Stil.
 - Von anderen Nextcloud-Nutzern oder Gruppen freigegebene Notizen einbinden
 - Freigabe eigener Notizen an Nextcloud-Benutzer oder Gruppen mit Lese- oder Bearbeitungsrecht
 - Konfigurierbarer Notes-Ordner für Quelle und Ablage, auch verschachtelte Pfade wie `Curio/Notizen`
-- Dateiname folgt dem Notiztitel, Leerzeichen werden durch Bindestriche ersetzt; Freigaben landen im Unterordner `freigaben` des Notes-Ordners und fehlende Zielordner werden automatisch angelegt
-- Live-Suche zum Filtern der Notizen
+- Dateiname folgt dem Notiztitel, Leerzeichen werden durch Bindestriche ersetzt; Freigaben landen im Unterordner `freigaben` des Notes-Ordners, doppelte Ordnerabschnitte werden bereinigt und fehlende Zielordner werden automatisch angelegt
+- Live-Suche zum Filtern der Notizen; das Suchfeld bleibt beim Scrollen sichtbar
+- Markdown-Editor mit Überschriften, Fett, Kursiv, Unterstrichen und Checklisten
 - Benutzerauswahl bei Freigaben und dauerhaft gespeicherte Listen-/Kachelansicht
 - Automatisches Speichern mit sichtbarem Häkchen und Konfliktdialog bei gleichzeitigen Änderungen
 
