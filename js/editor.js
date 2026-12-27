@@ -337,7 +337,7 @@
 	function nextHeadingLevel(currentLevel, direction) {
 		const current = Number.isInteger(currentLevel) && currentLevel >= 1 && currentLevel <= 6 ? currentLevel : 0;
 		if (!current) {
-			return direction < 0 ? 1 : 2;
+			return direction < 0 ? 2 : 4;
 		}
 		return Math.max(1, Math.min(6, current + direction));
 	}

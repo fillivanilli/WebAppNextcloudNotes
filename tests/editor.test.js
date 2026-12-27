@@ -51,8 +51,8 @@ const list = { nodeType: 1, tagName: 'UL', attributes: [], childNodes: [listItem
 const editorRoot = { nodeType: 1, tagName: 'DIV', attributes: [], childNodes: [list] };
 assert.equal(editor.domToMarkdown(editorRoot), '- [x] erledigt');
 
-assert.equal(editor.nextHeadingLevel(0, -1), 1);
-assert.equal(editor.nextHeadingLevel(0, 1), 2);
+assert.equal(editor.nextHeadingLevel(0, -1), 2);
+assert.equal(editor.nextHeadingLevel(0, 1), 4);
 assert.equal(editor.nextHeadingLevel(2, -1), 1);
 assert.equal(editor.nextHeadingLevel(2, 1), 3);
 assert.equal(editor.nextHeadingLevel(1, -1), 1);

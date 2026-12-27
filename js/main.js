@@ -591,6 +591,16 @@
 	}
 
 	function normalizeChecklistDom() {
+		for (const div of Array.from(elements.content.children)) {
+			const onlyList = div.tagName === 'DIV' && div.children.length === 1 && div.firstElementChild.tagName === 'UL';
+			const hasText = Array.from(div.childNodes).some(node => node.nodeType === 3 && node.textContent.trim());
+			if (onlyList && !hasText) {
+				while (div.firstChild) {
+					elements.content.insertBefore(div.firstChild, div);
+				}
+				div.remove();
+			}
+		}
 		for (const list of elements.content.querySelectorAll('ul')) {
 			for (const child of Array.from(list.childNodes)) {
 				if (child.tagName === 'LI') {
@@ -690,9 +700,14 @@
 			const paragraph = document.createElement('p');
 			paragraph.appendChild(document.createElement('br'));
 			if (list && list.tagName === 'UL') {
-				list.after(paragraph);
+				item.remove();
+				if (list.children.length) {
+					list.after(paragraph);
+				} else {
+					list.replaceWith(paragraph);
+				}
 			} else {
-				item.after(paragraph);
+				item.replaceWith(paragraph);
 			}
 			placeCaret(paragraph);
 		} else {

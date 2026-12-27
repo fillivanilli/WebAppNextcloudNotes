@@ -222,6 +222,10 @@
 	padding-left: 24px !important;
 }
 
+#wn-content > div {
+	margin: 0 !important;
+}
+
 #wn-content li.wn-task {
 	display: block !important;
 	list-style: none;
@@ -268,24 +272,33 @@
 }
 
 #wn-content h1 {
-	font-size: 1.8em;
+	font-size: 1.6em;
 }
 
 #wn-content h2 {
-	font-size: 1.5em;
+	font-size: 1.4em;
 }
 
 #wn-content h3 {
-	font-size: 1.3em;
+	font-size: 1.2em;
 }
 
 #wn-content h4 {
-	font-size: 1.15em;
+	font-size: 1.1em;
 }
 
 #wn-content h5,
 #wn-content h6 {
 	font-size: 1em;
+}
+
+#wn-content h1,
+#wn-content h2,
+#wn-content h3,
+#wn-content h4,
+#wn-content h5,
+#wn-content h6 {
+	font-weight: normal;
 }
 
 .wn-status {
