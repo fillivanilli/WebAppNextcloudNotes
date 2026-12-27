@@ -229,6 +229,8 @@
 #wn-content li.wn-task {
 	display: block !important;
 	list-style: none;
+	height: auto !important;
+	min-height: 0 !important;
 	margin: 0 0 0 -20px !important;
 	padding: 0 !important;
 	line-height: 1.3 !important;
@@ -245,7 +247,13 @@
 }
 
 #wn-content .wn-checkbox {
-	margin-right: 8px;
+	width: 16px !important;
+	height: 16px !important;
+	min-width: 16px !important;
+	min-height: 16px !important;
+	margin: 0 8px 0 0 !important;
+	padding: 0 !important;
+	line-height: 1 !important;
 	vertical-align: middle;
 }
 
@@ -280,16 +288,19 @@
 }
 
 #wn-content h3 {
-	font-size: 1.2em;
+	font-size: 1.25em;
 }
 
 #wn-content h4 {
-	font-size: 1.1em;
+	font-size: 1.15em;
 }
 
-#wn-content h5,
+#wn-content h5 {
+	font-size: 1.05em;
+}
+
 #wn-content h6 {
-	font-size: 1em;
+	font-size: 0.9em;
 }
 
 #wn-content h1,
