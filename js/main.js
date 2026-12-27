@@ -241,6 +241,7 @@
 		elements.listView.addEventListener('click', () => setView('list'));
 		elements.content.addEventListener('input', onInput);
 		elements.content.addEventListener('keydown', onEditorKeyDown);
+		elements.content.addEventListener('beforeinput', onEditorBeforeInput);
 		elements.content.addEventListener('click', onEditorClick);
 		elements.content.addEventListener('change', onEditorChange);
 		elements.content.addEventListener('paste', onEditorPaste);
@@ -457,7 +458,7 @@
 		try {
 			const note = await api('', {
 				method: 'POST',
-				body: { title: 'Neue Notiz', content: '# Neue Notiz\n\n' },
+				body: { title: 'Neue Notiz', content: '' },
 			});
 			state.notes.unshift(note);
 			await selectNote(note.id);
@@ -693,44 +694,81 @@
 		}
 	}
 
-	function onEditorKeyDown(event) {
-		if (event.key !== 'Enter' || event.shiftKey) {
+	function handleEditorEnter(event) {
+		if (event.shiftKey) {
 			return;
 		}
 		const selection = window.getSelection();
-		if (!selection.rangeCount || !selection.isCollapsed) {
+		if (!selection.rangeCount) {
 			return;
 		}
+		if (!selection.isCollapsed) {
+			selection.deleteFromDocument();
+		}
 		const item = closestElement(selection.anchorNode, 'LI');
-		if (!item) {
+		if (item) {
+			event.preventDefault();
+			const list = item.parentElement;
+			if (!item.textContent.trim()) {
+				const paragraph = document.createElement('p');
+				paragraph.appendChild(document.createElement('br'));
+				if (list && (list.tagName === 'UL' || list.tagName === 'OL')) {
+					item.remove();
+					if (list.children.length) {
+						list.after(paragraph);
+					} else {
+						list.replaceWith(paragraph);
+					}
+				} else {
+					item.replaceWith(paragraph);
+				}
+				placeCaret(paragraph);
+			} else {
+				const newItem = document.createElement('li');
+				if (item.classList.contains('wn-task')) {
+					newItem.className = 'wn-task';
+					newItem.append(createCheckbox(), document.createTextNode(' '));
+				}
+				item.after(newItem);
+				placeCaret(newItem);
+			}
+			onInput();
+			return;
+		}
+		const block = ensureBlockForSelection();
+		if (!block) {
 			return;
 		}
 		event.preventDefault();
-		const list = item.parentElement;
-		if (!item.textContent.trim()) {
-			const paragraph = document.createElement('p');
-			paragraph.appendChild(document.createElement('br'));
-			if (list && (list.tagName === 'UL' || list.tagName === 'OL')) {
-				item.remove();
-				if (list.children.length) {
-					list.after(paragraph);
-				} else {
-					list.replaceWith(paragraph);
-				}
-			} else {
-				item.replaceWith(paragraph);
-			}
-			placeCaret(paragraph);
-		} else {
-			const newItem = document.createElement('li');
-			if (item.classList.contains('wn-task')) {
-				newItem.className = 'wn-task';
-				newItem.append(createCheckbox(), document.createTextNode(' '));
-			}
-			item.after(newItem);
-			placeCaret(newItem);
+		if (block.querySelector('ul, ol, p, div, h1, h2, h3, h4, h5, h6')) {
+			document.execCommand('insertParagraph');
+			onInput();
+			return;
 		}
+		const range = window.getSelection().getRangeAt(0);
+		const afterRange = range.cloneRange();
+		afterRange.selectNodeContents(block);
+		afterRange.setStart(range.endContainer, range.endOffset);
+		const paragraph = document.createElement('p');
+		paragraph.appendChild(afterRange.extractContents());
+		if (!paragraph.textContent && !paragraph.querySelector('br')) {
+			paragraph.appendChild(document.createElement('br'));
+		}
+		block.after(paragraph);
+		placeCaret(paragraph);
 		onInput();
+	}
+
+	function onEditorKeyDown(event) {
+		if (event.key === 'Enter') {
+			handleEditorEnter(event);
+		}
+	}
+
+	function onEditorBeforeInput(event) {
+		if (event.inputType === 'insertParagraph') {
+			handleEditorEnter(event);
+		}
 	}
 
 	function syncCheckbox(checkbox) {
