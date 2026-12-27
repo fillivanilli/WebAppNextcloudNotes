@@ -95,7 +95,7 @@ class NoteService {
 	public function createNote(string $title, string $content): array {
 		$userId = $this->currentUserId();
 		$folder = $this->notesFolder($userId, true);
-		$filename = $this->uniqueFilename($folder, $title);
+		$filename = $this->uniqueFilename($folder, $this->titleFromContent($content, $title));
 
 		try {
 			$file = $folder->newFile($filename, $content);
@@ -123,6 +123,21 @@ class NoteService {
 			$file->putContent($content);
 		} catch (\Throwable $e) {
 			throw new \RuntimeException('Die Notiz konnte nicht gespeichert werden.', 0, $e);
+		}
+
+		if ($note['permission'] === 'owner') {
+			$parent = $file->getParent();
+			if ($parent instanceof Folder) {
+				$newTitle = $this->titleFromContent($content, pathinfo($file->getName(), PATHINFO_FILENAME));
+				$newFilename = $this->uniqueFilename($parent, $newTitle, $file);
+				if ($newFilename !== $file->getName()) {
+					try {
+						$file->move(dirname($file->getPath()) . '/' . $newFilename);
+					} catch (\Throwable $e) {
+						throw new \RuntimeException('Der Dateiname konnte nicht angepasst werden.', 0, $e);
+					}
+				}
+			}
 		}
 
 		return $this->getNote($id);
@@ -205,6 +220,9 @@ class NoteService {
 		$share->setPermissions($permissions);
 		$share->setSharedBy($userId);
 		$share->setShareOwner($note['owner']);
+		$targetOwner = $type === 'user' ? $recipient : $userId;
+		$targetFolder = $this->notesFolderPath($targetOwner);
+		$share->setTarget('/' . trim($targetFolder, '/') . '/freigaben/' . $file->getName());
 		$this->shareManager->createShare($share);
 
 		return $this->mapShare($share);
@@ -417,14 +435,17 @@ class NoteService {
 		return $current;
 	}
 
-	private function uniqueFilename(Folder $folder, string $title): string {
+	private function uniqueFilename(Folder $folder, string $title, ?File $currentFile = null): string {
 		$base = $this->sanitizeFilename($title);
 		$candidate = $base . '.md';
 		$counter = 2;
 
 		while (true) {
 			try {
-				$folder->get($candidate);
+				$existing = $folder->get($candidate);
+				if ($currentFile !== null && (string)$existing->getId() === (string)$currentFile->getId()) {
+					return $candidate;
+				}
 				$candidate = $base . '-' . $counter . '.md';
 				$counter++;
 			} catch (NotFoundException) {
