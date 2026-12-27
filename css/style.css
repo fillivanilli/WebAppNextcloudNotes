@@ -219,6 +219,43 @@
 	color: var(--color-text-maxcontrast);
 }
 
+.wn-mobile-checklist {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	max-height: 160px;
+	margin: 0 0 8px;
+	padding: 8px;
+	overflow-y: auto;
+	border: 1px solid var(--color-border);
+	border-radius: 8px;
+}
+
+.wn-mobile-checklist label {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	min-height: 44px;
+}
+
+.wn-mobile-checklist input {
+	flex: 0 0 24px;
+	width: 24px;
+	height: 24px;
+	margin: 0;
+}
+
+.wn-mobile-checklist span {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.wn-mobile-checklist input:checked + span {
+	color: var(--color-text-maxcontrast);
+	text-decoration: line-through;
+}
+
 #wn-content:empty::before {
 	content: attr(data-placeholder);
 	color: var(--color-text-maxcontrast);

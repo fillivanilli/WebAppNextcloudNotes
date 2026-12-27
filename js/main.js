@@ -132,7 +132,7 @@
 							<button class="button icon-button" type="button" data-wn-format="reset" aria-label="Formatierung zurücksetzen" title="Formatierung zurücksetzen">${formatIcon('reset')}</button>
 						</div>
 						${mobileEditor
-							? '<textarea id="wn-content" class="wn-mobile-editor" placeholder="Notiz…" aria-label="Notiz" spellcheck="true"></textarea>'
+							? '<div id="wn-mobile-checklist" class="wn-mobile-checklist" hidden></div><textarea id="wn-content" class="wn-mobile-editor" placeholder="Notiz…" aria-label="Notiz" spellcheck="true"></textarea>'
 							: '<div id="wn-content" class="wn-content-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Notiz…"></div>'}
 						<div id="wn-status" class="wn-status"></div>
 						<div id="wn-conflict" class="wn-conflict" hidden></div>
@@ -192,6 +192,7 @@
 		elements.shareButton = document.getElementById('wn-share');
 		elements.deleteButton = document.getElementById('wn-delete');
 		elements.content = document.getElementById('wn-content');
+		elements.mobileChecklist = document.getElementById('wn-mobile-checklist');
 		elements.formatButtons = Array.from(document.querySelectorAll('[data-wn-format]'));
 		elements.status = document.getElementById('wn-status');
 		elements.conflict = document.getElementById('wn-conflict');
@@ -475,9 +476,49 @@
 		}
 	}
 
+	function renderMobileChecklist() {
+		if (!mobileEditor || !elements.mobileChecklist) {
+			return;
+		}
+		const container = elements.mobileChecklist;
+		container.replaceChildren();
+		const lines = elements.content.value.split('\n');
+		let count = 0;
+		lines.forEach((line, index) => {
+			const task = line.match(/^(\s*)- \[([ xX])\]\s+(.*)$/);
+			if (!task) {
+				return;
+			}
+			count += 1;
+			const label = document.createElement('label');
+			const checkbox = document.createElement('input');
+			checkbox.type = 'checkbox';
+			checkbox.checked = task[2].toLowerCase() === 'x';
+			checkbox.disabled = !state.current || !utils.canEdit(state.current.permission);
+			const text = document.createElement('span');
+			text.textContent = task[3] || 'Leerer Eintrag';
+			checkbox.addEventListener('change', () => {
+				const currentLines = elements.content.value.split('\n');
+				if (!currentLines[index]) {
+					return;
+				}
+				currentLines[index] = currentLines[index].replace(
+					/^(\s*)- \[[ xX]\]\s+/,
+					(match, indent) => indent + '- [' + (checkbox.checked ? 'x' : ' ') + '] ',
+				);
+				elements.content.value = currentLines.join('\n');
+				onInput();
+			});
+			label.append(checkbox, text);
+			container.appendChild(label);
+		});
+		container.hidden = count === 0;
+	}
+
 	function setEditorContent(markdown) {
 		if (mobileEditor) {
 			elements.content.value = markdown || '';
+			renderMobileChecklist();
 			return;
 		}
 		elements.content.innerHTML = editor.markdownToHtml(markdown);
@@ -496,6 +537,7 @@
 	function clearEditorContent() {
 		if (mobileEditor) {
 			elements.content.value = '';
+			renderMobileChecklist();
 		} else {
 			elements.content.innerHTML = '';
 		}
@@ -506,6 +548,7 @@
 			return;
 		}
 		state.current.content = getEditorContent();
+		renderMobileChecklist();
 		state.dirty = true;
 		setStatus('Änderungen werden gespeichert …');
 		setSaveState('…');
@@ -1132,6 +1175,7 @@
 		for (const button of elements.formatButtons) {
 			button.disabled = !editable;
 		}
+		renderMobileChecklist();
 	}
 
 	async function deleteNoteById(id) {
