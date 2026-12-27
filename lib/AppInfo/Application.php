@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace OCA\Fillnotes\AppInfo;
 
+use OCA\Fillnotes\Listener\ShareTargetListener;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
 use OCP\INavigationManager;
 use OCP\IURLGenerator;
+use OCP\Share\Events\VerifyMountPointEvent;
 
 class Application extends App implements IBootstrap {
 	public const APP_ID = 'fillnotes';
@@ -19,6 +21,7 @@ class Application extends App implements IBootstrap {
 	}
 
 	public function register(IRegistrationContext $context): void {
+		$context->registerEventListener(VerifyMountPointEvent::class, ShareTargetListener::class);
 	}
 
 	public function boot(IBootContext $context): void {

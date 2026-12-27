@@ -204,9 +204,16 @@ class NoteService {
 		$file = $this->findFile($id, $userId);
 		$shareType = $type === 'user' ? IShare::TYPE_USER : IShare::TYPE_GROUP;
 		$permissions = $permission === 'edit' ? Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE : Constants::PERMISSION_READ;
+		$targetOwner = $type === 'user' ? $recipient : $userId;
+		$targetFolder = $this->notesFolderPath($targetOwner);
+		$target = '/' . trim($targetFolder, '/') . '/freigaben/' . $file->getName();
 
 		foreach ($this->getSharesForFile($file, $note['owner']) as $share) {
 			if ($share->getShareType() === $shareType && $share->getSharedWith() === $recipient) {
+				if ($type === 'user' && $share->getTarget() !== $target) {
+					$share->setTarget($target);
+					$share = $this->shareManager->moveShare($share, $recipient);
+				}
 				$share->setPermissions($permissions);
 				$this->shareManager->updateShare($share);
 				return $this->mapShare($share);
@@ -220,10 +227,8 @@ class NoteService {
 		$share->setPermissions($permissions);
 		$share->setSharedBy($userId);
 		$share->setShareOwner($note['owner']);
-		$targetOwner = $type === 'user' ? $recipient : $userId;
-		$targetFolder = $this->notesFolderPath($targetOwner);
-		$share->setTarget('/' . trim($targetFolder, '/') . '/freigaben/' . $file->getName());
-		$this->shareManager->createShare($share);
+		$share->setTarget($target);
+		$share = $this->shareManager->createShare($share);
 
 		return $this->mapShare($share);
 	}
@@ -456,10 +461,11 @@ class NoteService {
 
 	private function sanitizeFilename(string $title): string {
 		$title = str_replace(['/', '\\', "\0"], '_', trim($title));
+		$title = preg_replace('/[\s\p{Z}]+/u', '-', $title) ?? $title;
 		$title = preg_replace('/[\x00-\x1F\x7F]/u', '', $title) ?? $title;
-		$title = trim($title);
+		$title = trim($title, "-");
 
-		return $title === '' ? 'Notiz' : $title;
+		return $title === '' || $title === '.' || $title === '..' ? 'Notiz' : $title;
 	}
 
 	private function withSharedRecipients(array $note, File $file): array {
