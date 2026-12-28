@@ -87,8 +87,37 @@
 			delete: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
 			share: '<circle cx="18" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="19" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 			overview: '<rect x="3" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="14" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="14" width="7" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="2"/>',
+			folder: '<path d="M3 6h7l2 2h9v11H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+			plus: '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+			list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+			format: '<path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="2"/>',
+			more: '<circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/>',
 		};
 		return '<svg class="wn-format-icon" viewBox="0 0 24 24" font-family="Arial, sans-serif" aria-hidden="true">' + (icons[name] || '') + '</svg>';
+	}
+
+	function closeMobileDrawers() {
+		if (!mobileEditor) {
+			return;
+		}
+		elements.formatDrawer.hidden = true;
+		elements.actionDrawer.hidden = true;
+		elements.drawerBackdrop.hidden = true;
+		elements.formatMenuToggle.setAttribute('aria-expanded', 'false');
+		elements.actionMenuToggle.setAttribute('aria-expanded', 'false');
+	}
+
+	function toggleMobileDrawer(drawer, toggle) {
+		if (!mobileEditor) {
+			return;
+		}
+		const open = drawer.hidden;
+		closeMobileDrawers();
+		if (open) {
+			drawer.hidden = false;
+			elements.drawerBackdrop.hidden = false;
+			toggle.setAttribute('aria-expanded', 'true');
+		}
 	}
 
 	function initMobileViewport() {
@@ -127,13 +156,13 @@
 					<div class="wn-sidebar-header">
 						<h1>FillNotes</h1>
 						<div class="wn-actions">
-							<button id="wn-settings" class="button" type="button">Ordner</button>
-							<button id="wn-new" class="button primary" type="button">+ Notiz</button>
+							<button id="wn-settings" class="button icon-button subtle" type="button" aria-label="Ordner einstellen" title="Ordner einstellen">${formatIcon('folder')}</button>
+							<button id="wn-new" class="button primary icon-button new-note-button" type="button" aria-label="Notiz erstellen" title="Notiz erstellen">${formatIcon('plus')}</button>
 						</div>
 					</div>
 					<div class="wn-view-toggle">
-						<button id="wn-grid-view" class="button" type="button">Kacheln</button>
-						<button id="wn-list-view" class="button" type="button">Liste</button>
+						<button id="wn-grid-view" class="button icon-button" type="button" aria-label="Kacheln" title="Kacheln">${formatIcon('overview')}</button>
+						<button id="wn-list-view" class="button icon-button" type="button" aria-label="Liste" title="Liste">${formatIcon('list')}</button>
 					</div>
 					<div class="wn-search-container">
 						<input id="wn-search" class="wn-search" type="search" placeholder="Notizen filtern …">
@@ -154,6 +183,13 @@
 								<button id="wn-close-editor" class="button icon-button wn-close-editor" type="button" aria-label="zur Übersicht" title="zur Übersicht">${formatIcon('overview')}</button>
 							</div>
 						</header>
+						<div class="wn-mobile-menu-bar">
+							<button id="wn-format-menu-toggle" class="button icon-button" type="button" aria-label="Formatierung öffnen" title="Formatierung" aria-expanded="false">${formatIcon('format')}</button>
+							<button id="wn-action-menu-toggle" class="button icon-button" type="button" aria-label="Aktionen öffnen" title="Aktionen" aria-expanded="false">${formatIcon('more')}</button>
+						</div>
+						<div id="wn-format-drawer" class="wn-mobile-drawer wn-format-drawer" hidden><h2>Formatierung</h2></div>
+						<div id="wn-action-drawer" class="wn-mobile-drawer wn-action-drawer" hidden><h2>Aktionen</h2></div>
+						<div id="wn-mobile-drawer-backdrop" class="wn-mobile-drawer-backdrop" hidden></div>
 						<div class="wn-editor-toolbar" role="toolbar" aria-label="Text formatieren">
 							<button class="button icon-button" type="button" data-wn-format="larger" aria-label="Größer" title="Größer">${formatIcon('larger')}</button>
 							<button class="button icon-button" type="button" data-wn-format="smaller" aria-label="Kleiner" title="Kleiner">${formatIcon('smaller')}</button>
@@ -225,6 +261,15 @@
 		elements.deleteButton = document.getElementById('wn-delete');
 		elements.content = document.getElementById('wn-content');
 		elements.formatButtons = Array.from(document.querySelectorAll('[data-wn-format]'));
+		elements.formatDrawer = document.getElementById('wn-format-drawer');
+		elements.actionDrawer = document.getElementById('wn-action-drawer');
+		elements.drawerBackdrop = document.getElementById('wn-mobile-drawer-backdrop');
+		elements.formatMenuToggle = document.getElementById('wn-format-menu-toggle');
+		elements.actionMenuToggle = document.getElementById('wn-action-menu-toggle');
+		if (mobileEditor) {
+			elements.formatDrawer.appendChild(document.querySelector('.wn-editor-toolbar'));
+			elements.actionDrawer.appendChild(document.querySelector('.wn-editor-header .wn-actions'));
+		}
 		if (mobileEditor) {
 			const checklistButton = elements.formatButtons.find(button => button.dataset.wnFormat === 'checklist');
 			if (checklistButton) {
@@ -251,6 +296,14 @@
 		elements.contextShare = document.getElementById('wn-context-share');
 		elements.contextDelete = document.getElementById('wn-context-delete');
 		elements.contextMenu.addEventListener('selectstart', event => event.preventDefault());
+		elements.formatMenuToggle.addEventListener('click', () => toggleMobileDrawer(elements.formatDrawer, elements.formatMenuToggle));
+		elements.actionMenuToggle.addEventListener('click', () => toggleMobileDrawer(elements.actionDrawer, elements.actionMenuToggle));
+		elements.drawerBackdrop.addEventListener('click', closeMobileDrawers);
+		elements.actionDrawer.addEventListener('click', event => {
+			if (event.target.closest('button')) {
+				closeMobileDrawers();
+			}
+		});
 
 		elements.contextShare.addEventListener('click', () => {
 			const id = state.contextNoteId;
@@ -270,6 +323,7 @@
 		document.addEventListener('keydown', event => {
 			if (event.key === 'Escape') {
 				closeContextMenu();
+				closeMobileDrawers();
 			}
 		});
 		document.addEventListener('scroll', closeContextMenu, true);
@@ -300,7 +354,12 @@
 		}
 		for (const button of elements.formatButtons) {
 			button.addEventListener('mousedown', event => event.preventDefault());
-			button.addEventListener('click', () => applyFormat(button.dataset.wnFormat));
+			button.addEventListener('click', () => {
+				applyFormat(button.dataset.wnFormat);
+				if (mobileEditor) {
+					closeMobileDrawers();
+				}
+			});
 		}
 		elements.shareButton.addEventListener('click', openShareDialog);
 		elements.deleteButton.addEventListener('click', deleteNote);
@@ -334,6 +393,8 @@
 		elements.noteList.className = 'wn-note-list ' + (view === 'grid' ? 'wn-grid' : 'wn-list');
 		elements.gridView.classList.toggle('active', view === 'grid');
 		elements.listView.classList.toggle('active', view === 'list');
+		elements.gridView.setAttribute('aria-pressed', String(view === 'grid'));
+		elements.listView.setAttribute('aria-pressed', String(view === 'list'));
 		renderNoteList();
 		if (persist) {
 			api('', { method: 'POST', base: settingsApiBase, body: { view } }).catch(() => {});
@@ -1351,6 +1412,10 @@
 	}
 
 	function renderEditor() {
+		elements.layout.classList.toggle('wn-note-open', Boolean(state.current));
+		if (mobileEditor) {
+			closeMobileDrawers();
+		}
 		const openInGrid = state.view === 'grid' && state.current;
 		elements.editor.classList.toggle('wn-editor-open', openInGrid);
 		if (!state.current) {
