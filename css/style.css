@@ -186,8 +186,7 @@
 }
 
 .wn-mobile-menu-bar,
-.wn-mobile-drawer,
-.wn-mobile-drawer-backdrop {
+.wn-mobile-drawer {
 	display: none;
 }
 
@@ -743,80 +742,45 @@ body.wn-keyboard-open .wn-editor-toolbar {
 	}
 }
 
-.wn-mobile-drawer {
-	position: fixed;
-	top: 0;
-	bottom: 0;
-	z-index: 1200;
-	width: min(340px, 90vw);
-	padding: 16px;
-	overflow-y: auto;
-	background: var(--color-main-background);
-	box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+.wn-mobile-menu-bar {
+	align-items: center;
+	gap: 4px;
+	overflow-x: auto;
 }
 
-.wn-format-drawer {
-	left: 0;
-	border-right: 1px solid var(--color-border);
+.wn-mobile-inline-drawer {
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 4px;
 }
 
-.wn-action-drawer {
-	right: 0;
-	border-left: 1px solid var(--color-border);
+.wn-mobile-inline-drawer:not([hidden]) {
+	display: flex;
 }
 
-.wn-mobile-drawer h2 {
-	margin: 0 0 16px;
-	font-size: 18px;
+.wn-mobile-inline-drawer .wn-editor-toolbar,
+.wn-mobile-inline-drawer .wn-actions {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: nowrap;
+	gap: 4px;
 }
 
-.wn-mobile-drawer-backdrop {
-	position: fixed;
-	inset: 0;
-	z-index: 1190;
-	background: rgba(0, 0, 0, 0.45);
+.wn-mobile-inline-drawer .icon-button {
+	flex: 0 0 38px !important;
+	width: 38px !important;
+	height: 38px !important;
+	min-width: 38px !important;
+	min-height: 38px !important;
 }
 
-.wn-format-drawer .wn-editor-toolbar {
-	position: static;
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 8px;
-	overflow: visible;
-}
-
-.wn-format-drawer .icon-button,
-.wn-action-drawer .icon-button {
-	width: 100% !important;
-	height: 44px !important;
-	min-height: 44px !important;
-	flex-basis: auto !important;
-	justify-content: flex-start;
-}
-
-.wn-format-drawer .icon-button::after,
-.wn-action-drawer .icon-button::after {
-	content: attr(aria-label);
-	margin-left: 8px;
-	font-size: 14px;
-}
-
-.wn-action-drawer .wn-actions {
-	flex-direction: column;
-	align-items: stretch;
-	gap: 8px;
-}
-
-body.wn-keyboard-open .wn-mobile-drawer {
-	max-height: var(--wn-keyboard-height);
+.wn-mobile-inline-drawer .icon-button::after {
+	content: none;
 }
 
 @media (pointer: coarse), (max-width: 800px) {
 	.wn-mobile-menu-bar {
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
 		margin: 0 0 8px;
 	}
 
@@ -826,10 +790,5 @@ body.wn-keyboard-open .wn-mobile-drawer {
 		height: 44px !important;
 		min-width: 44px !important;
 		min-height: 44px !important;
-	}
-
-	.wn-mobile-drawer:not([hidden]),
-	.wn-mobile-drawer-backdrop:not([hidden]) {
-		display: block;
 	}
 }

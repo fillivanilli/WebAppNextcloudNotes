@@ -102,7 +102,6 @@
 		}
 		elements.formatDrawer.hidden = true;
 		elements.actionDrawer.hidden = true;
-		elements.drawerBackdrop.hidden = true;
 		elements.formatMenuToggle.setAttribute('aria-expanded', 'false');
 		elements.actionMenuToggle.setAttribute('aria-expanded', 'false');
 	}
@@ -115,7 +114,6 @@
 		closeMobileDrawers();
 		if (open) {
 			drawer.hidden = false;
-			elements.drawerBackdrop.hidden = false;
 			toggle.setAttribute('aria-expanded', 'true');
 		}
 	}
@@ -185,11 +183,10 @@
 						</header>
 						<div class="wn-mobile-menu-bar">
 							<button id="wn-format-menu-toggle" class="button icon-button" type="button" aria-label="Formatierung öffnen" title="Formatierung" aria-expanded="false">${formatIcon('format')}</button>
+							<div id="wn-format-drawer" class="wn-mobile-drawer wn-mobile-inline-drawer" hidden></div>
 							<button id="wn-action-menu-toggle" class="button icon-button" type="button" aria-label="Aktionen öffnen" title="Aktionen" aria-expanded="false">${formatIcon('more')}</button>
+							<div id="wn-action-drawer" class="wn-mobile-drawer wn-mobile-inline-drawer" hidden></div>
 						</div>
-						<div id="wn-format-drawer" class="wn-mobile-drawer wn-format-drawer" hidden><h2>Formatierung</h2></div>
-						<div id="wn-action-drawer" class="wn-mobile-drawer wn-action-drawer" hidden><h2>Aktionen</h2></div>
-						<div id="wn-mobile-drawer-backdrop" class="wn-mobile-drawer-backdrop" hidden></div>
 						<div class="wn-editor-toolbar" role="toolbar" aria-label="Text formatieren">
 							<button class="button icon-button" type="button" data-wn-format="larger" aria-label="Größer" title="Größer">${formatIcon('larger')}</button>
 							<button class="button icon-button" type="button" data-wn-format="smaller" aria-label="Kleiner" title="Kleiner">${formatIcon('smaller')}</button>
@@ -263,7 +260,6 @@
 		elements.formatButtons = Array.from(document.querySelectorAll('[data-wn-format]'));
 		elements.formatDrawer = document.getElementById('wn-format-drawer');
 		elements.actionDrawer = document.getElementById('wn-action-drawer');
-		elements.drawerBackdrop = document.getElementById('wn-mobile-drawer-backdrop');
 		elements.formatMenuToggle = document.getElementById('wn-format-menu-toggle');
 		elements.actionMenuToggle = document.getElementById('wn-action-menu-toggle');
 		if (mobileEditor) {
@@ -298,7 +294,6 @@
 		elements.contextMenu.addEventListener('selectstart', event => event.preventDefault());
 		elements.formatMenuToggle.addEventListener('click', () => toggleMobileDrawer(elements.formatDrawer, elements.formatMenuToggle));
 		elements.actionMenuToggle.addEventListener('click', () => toggleMobileDrawer(elements.actionDrawer, elements.actionMenuToggle));
-		elements.drawerBackdrop.addEventListener('click', closeMobileDrawers);
 		elements.actionDrawer.addEventListener('click', event => {
 			if (event.target.closest('button')) {
 				closeMobileDrawers();
@@ -318,6 +313,9 @@
 		document.addEventListener('click', event => {
 			if (!elements.contextMenu.hidden && !elements.contextMenu.contains(event.target)) {
 				closeContextMenu();
+			}
+			if (mobileEditor && !event.target.closest?.('.wn-mobile-menu-bar')) {
+				closeMobileDrawers();
 			}
 		});
 		document.addEventListener('keydown', event => {
