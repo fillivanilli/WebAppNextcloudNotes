@@ -743,9 +743,11 @@ body.wn-keyboard-open .wn-editor-toolbar {
 }
 
 .wn-mobile-menu-bar {
+	position: relative;
 	align-items: center;
+	justify-content: space-between;
 	gap: 4px;
-	overflow-x: auto;
+	overflow: visible;
 }
 
 .wn-mobile-inline-drawer {
@@ -776,6 +778,26 @@ body.wn-keyboard-open .wn-editor-toolbar {
 
 .wn-mobile-inline-drawer .icon-button::after {
 	content: none;
+}
+
+.wn-format-dropdown {
+	position: absolute;
+	left: 48px;
+	top: 0;
+	z-index: 1300;
+	max-width: calc(100% - 48px);
+	padding: 4px;
+	overflow-x: auto;
+	border-radius: 8px;
+	background: var(--color-main-background);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.wn-mobile-actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-left: auto;
 }
 
 @media (pointer: coarse), (max-width: 800px) {

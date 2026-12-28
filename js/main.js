@@ -101,9 +101,7 @@
 			return;
 		}
 		elements.formatDrawer.hidden = true;
-		elements.actionDrawer.hidden = true;
 		elements.formatMenuToggle.setAttribute('aria-expanded', 'false');
-		elements.actionMenuToggle.setAttribute('aria-expanded', 'false');
 	}
 
 	function toggleMobileDrawer(drawer, toggle) {
@@ -183,9 +181,8 @@
 						</header>
 						<div class="wn-mobile-menu-bar">
 							<button id="wn-format-menu-toggle" class="button icon-button" type="button" aria-label="Formatierung öffnen" title="Formatierung" aria-expanded="false">${formatIcon('format')}</button>
-							<div id="wn-format-drawer" class="wn-mobile-drawer wn-mobile-inline-drawer" hidden></div>
-							<button id="wn-action-menu-toggle" class="button icon-button" type="button" aria-label="Aktionen öffnen" title="Aktionen" aria-expanded="false">${formatIcon('more')}</button>
-							<div id="wn-action-drawer" class="wn-mobile-drawer wn-mobile-inline-drawer" hidden></div>
+							<div id="wn-format-drawer" class="wn-mobile-drawer wn-mobile-inline-drawer wn-format-dropdown" hidden></div>
+							<div id="wn-mobile-actions" class="wn-mobile-actions"></div>
 						</div>
 						<div class="wn-editor-toolbar" role="toolbar" aria-label="Text formatieren">
 							<button class="button icon-button" type="button" data-wn-format="larger" aria-label="Größer" title="Größer">${formatIcon('larger')}</button>
@@ -259,12 +256,11 @@
 		elements.content = document.getElementById('wn-content');
 		elements.formatButtons = Array.from(document.querySelectorAll('[data-wn-format]'));
 		elements.formatDrawer = document.getElementById('wn-format-drawer');
-		elements.actionDrawer = document.getElementById('wn-action-drawer');
+		elements.mobileActions = document.getElementById('wn-mobile-actions');
 		elements.formatMenuToggle = document.getElementById('wn-format-menu-toggle');
-		elements.actionMenuToggle = document.getElementById('wn-action-menu-toggle');
 		if (mobileEditor) {
 			elements.formatDrawer.appendChild(document.querySelector('.wn-editor-toolbar'));
-			elements.actionDrawer.appendChild(document.querySelector('.wn-editor-header .wn-actions'));
+			elements.mobileActions.appendChild(document.querySelector('.wn-editor-header .wn-actions'));
 		}
 		if (mobileEditor) {
 			const checklistButton = elements.formatButtons.find(button => button.dataset.wnFormat === 'checklist');
@@ -293,8 +289,7 @@
 		elements.contextDelete = document.getElementById('wn-context-delete');
 		elements.contextMenu.addEventListener('selectstart', event => event.preventDefault());
 		elements.formatMenuToggle.addEventListener('click', () => toggleMobileDrawer(elements.formatDrawer, elements.formatMenuToggle));
-		elements.actionMenuToggle.addEventListener('click', () => toggleMobileDrawer(elements.actionDrawer, elements.actionMenuToggle));
-		elements.actionDrawer.addEventListener('click', event => {
+		elements.mobileActions.addEventListener('click', event => {
 			if (event.target.closest('button')) {
 				closeMobileDrawers();
 			}
