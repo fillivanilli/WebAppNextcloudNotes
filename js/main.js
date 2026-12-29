@@ -95,6 +95,7 @@
 			list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 			format: '<path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="2"/>',
 			more: '<circle cx="12" cy="5" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="19" r="2" fill="currentColor"/>',
+			close: '<path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 		};
 		return '<svg class="wn-format-icon" viewBox="0 0 24 24" font-family="Arial, sans-serif" aria-hidden="true">' + (icons[name] || '') + '</svg>';
 	}
@@ -212,6 +213,7 @@
 							<button class="button icon-button" type="button" data-wn-format="underline" aria-label="Unterstrichen" title="Unterstrichen">${formatIcon('underline')}</button>
 							<button class="button icon-button" type="button" data-wn-format="checklist" aria-label="Checkliste" title="Checkliste">${formatIcon('checklist')}</button>
 							<button class="button icon-button" type="button" data-wn-format="reset" aria-label="Formatierung zurücksetzen" title="Formatierung zurücksetzen">${formatIcon('reset')}</button>
+							<button class="button icon-button wn-format-close" type="button" aria-label="Formatierung schließen" title="Formatierung schließen">${formatIcon('close')}</button>
 						</div>
 						${mobileEditor
 							? '<div id="wn-content" class="wn-mobile-blocks" aria-label="Notiz"></div>'
@@ -278,6 +280,7 @@
 		elements.formatDrawer = document.getElementById('wn-format-drawer');
 		elements.mobileActions = document.getElementById('wn-mobile-actions');
 		elements.formatMenuToggle = document.getElementById('wn-format-menu-toggle');
+		elements.formatClose = document.querySelector('.wn-format-close');
 		const editorToolbar = document.querySelector('.wn-editor-toolbar');
 		const editorHeader = document.querySelector('.wn-editor-header');
 		const editorHeaderActions = editorHeader.querySelector('.wn-actions');
@@ -315,6 +318,8 @@
 		elements.contextMenu.addEventListener('selectstart', event => event.preventDefault());
 		elements.formatMenuToggle.addEventListener('pointerdown', preventMobileFocusLoss);
 		elements.formatMenuToggle.addEventListener('click', () => toggleMobileDrawer(elements.formatDrawer, elements.formatMenuToggle));
+		elements.formatClose.addEventListener('pointerdown', preventMobileFocusLoss);
+		elements.formatClose.addEventListener('click', closeMobileDrawers);
 		elements.mobileActions.addEventListener('click', event => {
 			if (event.target.closest('button')) {
 				closeMobileDrawers();
@@ -376,9 +381,6 @@
 			button.addEventListener('mousedown', event => event.preventDefault());
 			button.addEventListener('click', () => {
 				applyFormat(button.dataset.wnFormat);
-				if (mobileEditor) {
-					closeMobileDrawers();
-				}
 			});
 		}
 		elements.shareButton.addEventListener('click', openShareDialog);

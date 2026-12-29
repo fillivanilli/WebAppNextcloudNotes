@@ -803,14 +803,15 @@ body.wn-keyboard-open .wn-editor-toolbar {
 
 .wn-format-dropdown {
 	position: absolute;
-	left: 0;
-	right: auto;
-	top: 100%;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 48px;
 	z-index: 1300;
-	width: 100%;
+	width: auto;
 	min-width: 0;
-	max-width: 100%;
-	padding: 4px;
+	max-width: none;
+	padding: 0;
 	overflow-x: auto;
 	overflow-y: hidden;
 	border-radius: 8px;
@@ -825,6 +826,10 @@ body.wn-keyboard-open .wn-editor-toolbar {
 	flex-wrap: nowrap;
 	margin-bottom: 0;
 	overflow-x: visible;
+}
+
+.wn-format-close {
+	display: none;
 }
 
 .wn-mobile-actions {
@@ -865,6 +870,10 @@ body.wn-keyboard-open .wn-editor-toolbar {
 	body.wn-mobile-editor .wn-close-editor {
 		display: inline-flex;
 	}
+
+	body.wn-mobile-editor .wn-format-dropdown .wn-format-close {
+		display: inline-flex;
+	}
 }
 
 body.wn-keyboard-open .wn-mobile-menu-bar {
@@ -883,6 +892,7 @@ body.wn-keyboard-open .wn-mobile-menu-bar {
 }
 
 body.wn-keyboard-open .wn-format-dropdown {
-	top: auto;
-	bottom: calc(100% + 8px);
+	top: 4px;
+	right: 4px;
+	bottom: 4px;
 }
