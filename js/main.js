@@ -107,6 +107,12 @@
 		elements.formatMenuToggle.setAttribute('aria-expanded', 'false');
 	}
 
+	function preventMobileFocusLoss(event) {
+		if (mobileEditor) {
+			event.preventDefault();
+		}
+	}
+
 	function toggleMobileDrawer(drawer, toggle) {
 		if (!mobileEditor) {
 			return;
@@ -273,12 +279,13 @@
 		elements.mobileActions = document.getElementById('wn-mobile-actions');
 		elements.formatMenuToggle = document.getElementById('wn-format-menu-toggle');
 		const editorToolbar = document.querySelector('.wn-editor-toolbar');
-		const editorHeaderActions = document.querySelector('.wn-editor-header .wn-actions');
+		const editorHeader = document.querySelector('.wn-editor-header');
+		const editorHeaderActions = editorHeader.querySelector('.wn-actions');
 		if (mobileEditor) {
 			elements.formatDrawer.appendChild(editorToolbar);
 			elements.mobileActions.appendChild(editorHeaderActions);
 		} else {
-			editorHeaderActions.before(editorToolbar);
+			editorHeader.insertBefore(editorToolbar, editorHeader.firstChild);
 		}
 		if (mobileEditor) {
 			const checklistButton = elements.formatButtons.find(button => button.dataset.wnFormat === 'checklist');
@@ -306,6 +313,7 @@
 		elements.contextShare = document.getElementById('wn-context-share');
 		elements.contextDelete = document.getElementById('wn-context-delete');
 		elements.contextMenu.addEventListener('selectstart', event => event.preventDefault());
+		elements.formatMenuToggle.addEventListener('pointerdown', preventMobileFocusLoss);
 		elements.formatMenuToggle.addEventListener('click', () => toggleMobileDrawer(elements.formatDrawer, elements.formatMenuToggle));
 		elements.mobileActions.addEventListener('click', event => {
 			if (event.target.closest('button')) {
@@ -364,6 +372,7 @@
 			elements.content.addEventListener('paste', onEditorPaste);
 		}
 		for (const button of elements.formatButtons) {
+			button.addEventListener('pointerdown', preventMobileFocusLoss);
 			button.addEventListener('mousedown', event => event.preventDefault());
 			button.addEventListener('click', () => {
 				applyFormat(button.dataset.wnFormat);

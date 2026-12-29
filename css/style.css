@@ -655,12 +655,12 @@
 .wn-editor-header .wn-editor-toolbar {
 	flex: 0 1 auto;
 	min-width: 0;
-	margin: 0 0 0 auto;
+	margin: 0;
 }
 
 .wn-editor-header .wn-actions {
 	flex-shrink: 0;
-	margin-left: 0;
+	margin-left: auto;
 }
 
 @media (max-width: 800px) {
@@ -878,8 +878,8 @@ body.wn-keyboard-open .wn-mobile-menu-bar {
 	margin: 0;
 	padding: 4px;
 	border-radius: 8px;
-	background: var(--color-main-background);
-	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+	background: transparent;
+	box-shadow: none;
 }
 
 body.wn-keyboard-open .wn-format-dropdown {
