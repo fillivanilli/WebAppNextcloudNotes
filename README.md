@@ -14,7 +14,7 @@ Responsive Nextcloud-Web-App für Notizen im Google-Keep-Stil.
 - Kontextmenü auf Kacheln und in der Liste per Rechtsklick oder Long-Press mit Teilen und Löschen
 - Rich-Text-Editor mit Markdown-Speicherung, iconbasierten Formatierungs- und Aktions-Buttons, Formatreset und interaktiven Checklisten mit Durchstreichung
 - Auf Smartphones ein blockbasierter Editor mit Textabsätzen, nativem Return und echten Checkboxen in Checklistenzeilen
-- Mobile Icon-Buttons sowie ein ausklappbares Formatierungsmenü über dem Textfeld; Löschen, Teilen und Übersicht bleiben als feste Buttons rechts verfügbar
+- Kompakte Desktop- und Mobil-Header; auf Smartphones schweben bei geöffneter Tastatur das horizontal scrollbare Formatierungsmenü und die Aktionsbuttons über der Tastatur
 - Benutzerauswahl bei Freigaben und dauerhaft gespeicherte Listen-/Kachelansicht
 - Automatisches Speichern mit sichtbarem Häkchen und Konfliktdialog bei gleichzeitigen Änderungen
 

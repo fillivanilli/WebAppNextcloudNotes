@@ -41,10 +41,17 @@
 	font-size: 20px;
 }
 
+.wn-sidebar-header-tools {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-left: auto;
+}
+
 .wn-view-toggle {
 	display: flex;
 	gap: 6px;
-	margin: 16px 0;
+	margin: 0;
 }
 
 .wn-view-toggle .active {
@@ -645,8 +652,15 @@
 	gap: 8px;
 }
 
+.wn-editor-header .wn-editor-toolbar {
+	flex: 0 1 auto;
+	min-width: 0;
+	margin: 0 0 0 auto;
+}
+
 .wn-editor-header .wn-actions {
-	margin-left: auto;
+	flex-shrink: 0;
+	margin-left: 0;
 }
 
 @media (max-width: 800px) {
@@ -708,9 +722,13 @@ body.wn-keyboard-open .wn-editor {
 body.wn-keyboard-open .wn-layout,
 body.wn-keyboard-open .wn-layout:not(.wn-grid-mode) .wn-editor,
 body.wn-keyboard-open .wn-editor.wn-editor-open {
-	height: var(--wn-keyboard-height) !important;
+	height: var(--wn-editor-height) !important;
 	min-height: 0 !important;
-	max-height: var(--wn-keyboard-height) !important;
+	max-height: var(--wn-editor-height) !important;
+}
+
+body.wn-keyboard-open .wn-editor #wn-note {
+	padding-bottom: 52px;
 }
 
 body.wn-keyboard-open .wn-editor-toolbar {
@@ -785,24 +803,26 @@ body.wn-keyboard-open .wn-editor-toolbar {
 
 .wn-format-dropdown {
 	position: absolute;
-	left: 48px;
-	right: 0;
-	top: 0;
+	left: 0;
+	right: auto;
+	top: 100%;
 	z-index: 1300;
+	width: 100%;
 	min-width: 0;
-	max-width: none;
+	max-width: 100%;
 	padding: 4px;
 	overflow-x: auto;
+	overflow-y: hidden;
 	border-radius: 8px;
 	background: var(--color-main-background);
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 
 .wn-format-dropdown .wn-editor-toolbar {
-	flex: 1 1 auto;
-	width: auto;
-	min-width: 0;
-	flex-wrap: wrap;
+	flex: 0 0 auto;
+	width: max-content;
+	min-width: 100%;
+	flex-wrap: nowrap;
 	margin-bottom: 0;
 	overflow-x: visible;
 }
@@ -815,16 +835,54 @@ body.wn-keyboard-open .wn-editor-toolbar {
 }
 
 @media (pointer: coarse), (max-width: 800px) {
-	.wn-mobile-menu-bar {
+	body.wn-mobile-editor .wn-mobile-menu-bar {
 		display: flex;
 		margin: 0 0 8px;
 	}
 
-	.wn-mobile-menu-bar .icon-button {
+	body.wn-mobile-editor .wn-mobile-menu-bar .icon-button {
 		flex-basis: 44px !important;
 		width: 44px !important;
 		height: 44px !important;
 		min-width: 44px !important;
 		min-height: 44px !important;
 	}
+
+	body.wn-mobile-editor .wn-sidebar-header h1 {
+		display: none;
+	}
+
+	body.wn-mobile-editor .wn-sidebar-header {
+		gap: 4px;
+	}
+
+	body.wn-mobile-editor .wn-sidebar-header-tools {
+		width: 100%;
+		justify-content: space-between;
+		margin-left: 0;
+	}
+
+	body.wn-mobile-editor .wn-close-editor {
+		display: inline-flex;
+	}
+}
+
+body.wn-keyboard-open .wn-mobile-menu-bar {
+	position: fixed;
+	left: 8px;
+	right: 8px;
+	bottom: calc(var(--wn-keyboard-height, 0px) + 8px);
+	z-index: 1400;
+	width: auto;
+	max-width: none;
+	margin: 0;
+	padding: 4px;
+	border-radius: 8px;
+	background: var(--color-main-background);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+body.wn-keyboard-open .wn-format-dropdown {
+	top: auto;
+	bottom: calc(100% + 8px);
 }

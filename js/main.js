@@ -18,6 +18,9 @@
 	);
 	const state = {
 		notes: [],
+		notesSignature: null,
+		notesLoading: false,
+		noteLoading: false,
 		current: null,
 		baseRevision: '',
 		dirty: false,
@@ -121,18 +124,24 @@
 			return;
 		}
 		let baseline = window.innerHeight;
+		const root = document.documentElement;
 		const update = () => {
 			const viewport = window.visualViewport;
 			const height = viewport ? viewport.height : window.innerHeight;
+			const offsetTop = viewport ? viewport.offsetTop : 0;
 			if (height >= baseline * 0.9) {
 				baseline = height;
 			}
 			const keyboardOpen = baseline - height > 150;
+			const keyboardHeight = keyboardOpen
+				? Math.max(0, window.innerHeight - offsetTop - height)
+				: 0;
 			document.body.classList.toggle('wn-keyboard-open', keyboardOpen);
+			root.style.setProperty('--wn-editor-height', Math.max(200, height - 48) + 'px');
 			if (keyboardOpen) {
-				document.documentElement.style.setProperty('--wn-keyboard-height', Math.max(200, height - 48) + 'px');
+				root.style.setProperty('--wn-keyboard-height', keyboardHeight + 'px');
 			} else {
-				document.documentElement.style.removeProperty('--wn-keyboard-height');
+				root.style.removeProperty('--wn-keyboard-height');
 			}
 		};
 		if (window.visualViewport) {
@@ -146,19 +155,24 @@
 
 	function init() {
 		const root = document.getElementById('wn-app');
+		if (mobileEditor) {
+			document.body.classList.add('wn-mobile-editor');
+		}
 		root.innerHTML = `
 			<div class="wn-layout">
 				<aside class="wn-sidebar">
 					<div class="wn-sidebar-header">
 						<h1>FillNotes</h1>
-						<div class="wn-actions">
-							<button id="wn-settings" class="button icon-button subtle" type="button" aria-label="Ordner einstellen" title="Ordner einstellen">${formatIcon('folder')}</button>
-							<button id="wn-new" class="button primary icon-button new-note-button" type="button" aria-label="Notiz erstellen" title="Notiz erstellen">${formatIcon('plus')}</button>
+						<div class="wn-sidebar-header-tools">
+							<div class="wn-view-toggle">
+								<button id="wn-grid-view" class="button icon-button" type="button" aria-label="Kacheln" title="Kacheln">${formatIcon('overview')}</button>
+								<button id="wn-list-view" class="button icon-button" type="button" aria-label="Liste" title="Liste">${formatIcon('list')}</button>
+							</div>
+							<div class="wn-actions">
+								<button id="wn-settings" class="button icon-button subtle" type="button" aria-label="Ordner einstellen" title="Ordner einstellen">${formatIcon('folder')}</button>
+								<button id="wn-new" class="button primary icon-button new-note-button" type="button" aria-label="Notiz erstellen" title="Notiz erstellen">${formatIcon('plus')}</button>
+							</div>
 						</div>
-					</div>
-					<div class="wn-view-toggle">
-						<button id="wn-grid-view" class="button icon-button" type="button" aria-label="Kacheln" title="Kacheln">${formatIcon('overview')}</button>
-						<button id="wn-list-view" class="button icon-button" type="button" aria-label="Liste" title="Liste">${formatIcon('list')}</button>
 					</div>
 					<div class="wn-search-container">
 						<input id="wn-search" class="wn-search" type="search" placeholder="Notizen filtern …">
@@ -258,9 +272,13 @@
 		elements.formatDrawer = document.getElementById('wn-format-drawer');
 		elements.mobileActions = document.getElementById('wn-mobile-actions');
 		elements.formatMenuToggle = document.getElementById('wn-format-menu-toggle');
+		const editorToolbar = document.querySelector('.wn-editor-toolbar');
+		const editorHeaderActions = document.querySelector('.wn-editor-header .wn-actions');
 		if (mobileEditor) {
-			elements.formatDrawer.appendChild(document.querySelector('.wn-editor-toolbar'));
-			elements.mobileActions.appendChild(document.querySelector('.wn-editor-header .wn-actions'));
+			elements.formatDrawer.appendChild(editorToolbar);
+			elements.mobileActions.appendChild(editorHeaderActions);
+		} else {
+			editorHeaderActions.before(editorToolbar);
 		}
 		if (mobileEditor) {
 			const checklistButton = elements.formatButtons.find(button => button.dataset.wnFormat === 'checklist');
@@ -375,8 +393,14 @@
 		initMobileViewport();
 		loadPreferences();
 		loadNotes();
-		window.setInterval(pollNote, 2000);
-		window.setInterval(loadNotes, 5000);
+		window.setInterval(pollNote, 5000);
+		window.setInterval(loadNotes, 15000);
+		document.addEventListener('visibilitychange', () => {
+			if (!document.hidden) {
+				loadNotes();
+				pollNote();
+			}
+		});
 	}
 
 	function setView(view, persist = true) {
@@ -403,19 +427,52 @@
 		}
 	}
 
+	function notesSignature(notes) {
+		return JSON.stringify(notes.map(note => [
+			note.id,
+			note.revision,
+			note.title,
+			note.permission,
+			note.updated_at,
+			Array.isArray(note.shared_with) ? note.shared_with : [],
+		]));
+	}
+
+	function updateNoteListEntry(note) {
+		const index = state.notes.findIndex(item => item.id === note.id);
+		if (index >= 0) {
+			state.notes[index] = note;
+		} else {
+			state.notes.unshift(note);
+		}
+		state.notesSignature = notesSignature(state.notes);
+	}
+
 	async function loadNotes() {
+		if (state.notesLoading || document.hidden || state.dirty || state.saving) {
+			return;
+		}
+		state.notesLoading = true;
 		try {
-			state.notes = await api('');
+			const notes = await api('');
+			const signature = notesSignature(notes);
+			const changed = signature !== state.notesSignature;
+			state.notes = notes;
+			state.notesSignature = signature;
 			if (state.current) {
 				const updated = state.notes.find(note => note.id === state.current.id);
-				if (updated) {
+				if (updated && updated.permission !== state.current.permission) {
 					state.current.permission = updated.permission;
 					renderEditorHeader();
 				}
 			}
-			renderNoteList();
+			if (changed && (!mobileEditor || !state.current)) {
+				renderNoteList();
+			}
 		} catch (error) {
 			setStatus(error.message);
+		} finally {
+			state.notesLoading = false;
 		}
 	}
 
@@ -592,6 +649,16 @@
 		field.style.setProperty('height', Math.max(field.scrollHeight, 24) + 'px', 'important');
 	}
 
+	function autoSizeMobileInputs(fields) {
+		for (const field of fields) {
+			field.style.setProperty('height', 'auto', 'important');
+		}
+		const heights = fields.map(field => Math.max(field.scrollHeight, 24));
+		fields.forEach((field, index) => {
+			field.style.setProperty('height', heights[index] + 'px', 'important');
+		});
+	}
+
 	function focusMobileBlock(id, position = 'end') {
 		const field = elements.content.querySelector('.wn-mobile-input[data-block-id="' + id + '"]');
 		if (!field) {
@@ -607,6 +674,7 @@
 
 	function renderMobileBlocks(focusId = null, focusPosition = 'end') {
 		const editable = state.current && utils.canEdit(state.current.permission);
+		const fields = [];
 		elements.content.replaceChildren();
 		state.mobileBlocks.forEach((block, index) => {
 			if (block.type === 'task') {
@@ -627,7 +695,7 @@
 				field.disabled = !editable;
 				row.append(checkbox, field);
 				elements.content.appendChild(row);
-				autoSizeMobileInput(field);
+				fields.push(field);
 			} else {
 				const field = document.createElement('textarea');
 				field.className = 'wn-mobile-input wn-mobile-text-input';
@@ -637,9 +705,10 @@
 				field.placeholder = index === 0 ? 'Notiz…' : '';
 				field.disabled = !editable;
 				elements.content.appendChild(field);
-				autoSizeMobileInput(field);
+				fields.push(field);
 			}
 		});
+		autoSizeMobileInputs(fields);
 		if (focusId) {
 			focusMobileBlock(focusId, focusPosition);
 		}
@@ -1316,7 +1385,10 @@
 				window.clearTimeout(state.saveTimer);
 				state.saveTimer = window.setTimeout(saveNote, 600);
 			}
-			renderNoteList();
+			updateNoteListEntry(note);
+			if (!mobileEditor) {
+				renderNoteList();
+			}
 			return true;
 		} catch (error) {
 			setSaveState('!');
@@ -1332,20 +1404,26 @@
 	}
 
 	async function pollNote() {
-		if (!state.current || state.dirty || state.saving || state.conflict) {
+		if (!state.current || state.dirty || state.saving || state.conflict || state.noteLoading || document.hidden) {
 			return;
 		}
+		state.noteLoading = true;
 		try {
 			const note = await api('/' + state.current.id);
 			if (note.revision !== state.baseRevision) {
 				state.current = note;
 				state.baseRevision = note.revision;
+				updateNoteListEntry(note);
 				setEditorContent(note.content);
 				setStatus('Aktualisiert');
-				renderNoteList();
+				if (!mobileEditor) {
+					renderNoteList();
+				}
 			}
 		} catch (error) {
 			return;
+		} finally {
+			state.noteLoading = false;
 		}
 	}
 
@@ -1418,9 +1496,6 @@
 		}
 		elements.empty.hidden = true;
 		elements.note.hidden = false;
-		if (mobileEditor) {
-			renderMobileBlocks();
-		}
 		renderEditorHeader();
 	}
 
